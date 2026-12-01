@@ -1,7 +1,7 @@
 ---
 name: magic-notifications
 description: "Build notifications in a Magic app with magic_notifications: the Notify facade, a backend-driven inbox, OneSignal push, realtime."
-version: 1.2.1
+version: 1.2.2
 when_to_use: "Use when code imports magic_notifications or touches Notify, PushDriver, OneSignal push, push_state or a notifications:* command."
 ---
 
@@ -20,7 +20,7 @@ dart run magic:dowel notifications:install
 dart run magic:dowel notifications:doctor
 ```
 
-Requires Dart >=3.13, Flutter >=3.47 and `magic` ^1.0.0. `plugin:install` registers `NotificationServiceProvider` in `lib/config/app.dart` and the commands with dowel; the package has no executable, so a command exists only after it. `notifications:install` writes `lib/config/notifications.dart` and the platform files, and wires `lib/main.dart`. Import only the barrel: `package:magic_notifications/magic_notifications.dart`.
+Requires Dart >=3.13, Flutter >=3.47 and `magic` ^1.3.0. `plugin:install` registers `NotificationServiceProvider` in `lib/config/app.dart` and the commands with dowel; the package has no executable, so a command exists only after it. `notifications:install` writes `lib/config/notifications.dart` and the platform files, and wires `lib/main.dart`. Import only the barrel: `package:magic_notifications/magic_notifications.dart`.
 
 ## Provider and config rules
 
