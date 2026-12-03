@@ -1,7 +1,7 @@
 ---
 name: magic-starter
 description: "Build with magic_starter: opt-in Magic screens for sign-in, settings, teams, billing and support, plus the view registry."
-version: 1.9.0
+version: 1.10.0
 when_to_use: "Use when code imports package:magic_starter or touches MagicStarter, a starter view key, an MS component or a starter:* command."
 ---
 
@@ -72,7 +72,7 @@ Sub-themes, the button and field arithmetic and the modal presentation: `referen
 
 ## Sign-in and identity rules
 
-1. Every shipped sign-in (password, social, two-factor challenge, OTP, guest, handoff) concludes in one internal step that reads a two-factor answer at the top level or under `data`, shows a cancelled deletion, logs in and lands on the intended URL. Drive a sign-in through the controllers (`doLogin`, `doSocialSignIn`, `doTwoFactorChallenge`, ...) rather than calling `Auth.login` with a token yourself, or those steps are skipped.
+1. Every shipped sign-in (password, social, two-factor challenge, OTP, guest, handoff, device code) concludes in one internal step that reads a two-factor answer at the top level or under `data`, shows a cancelled deletion, logs in and lands on the intended URL. Drive a sign-in through the controllers (`doLogin`, `doSocialSignIn`, `doTwoFactorChallenge`, ...) rather than calling `Auth.login` with a token yourself, or those steps are skipped.
 2. Gated profile calls take `proof:` (`Map<String, String>`): `doEnableTwoFactor`, `doDisableTwoFactor`, `getRecoveryCodes`, `doRegenerateRecoveryCodes`, `doRevokeSession`, `doRevokeOtherSessions`, `doDeleteAccount`, `doSetPassword`. A password account gives `{'password': ...}`, a password-less one `{'code': ...}` or `{'confirmation_token': ...}`, a guest `{}`. Get it with `confirmIdentity(context)` or run the action inside `confirmAndRun(context, controller, action: ...)`.
 3. Read a refusal by its `code`, never its message (`step_up_required`, `password_already_set`, `last_login_method`, `owns_shared_teams`, ...).
 4. `doDeleteAccount(proof:)` schedules the deletion by default (a sign-in within the grace period cancels it); `immediately: true` skips the grace period. Either way the user is signed out without the before-logout hooks.
