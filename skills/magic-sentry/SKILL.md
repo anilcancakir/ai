@@ -1,7 +1,7 @@
 ---
 name: magic-sentry
 description: "Boot Sentry before Magic.init, report HTTP failures, track the user and mask URL tokens with magic_sentry."
-version: 1.0.1
+version: 1.0.2
 when_to_use: "Use when code imports package:magic_sentry or touches MagicSentry.run, SentryServiceProvider or SentryTokenScrubber in a Magic app."
 ---
 
@@ -43,7 +43,7 @@ Magic's `Http` never throws, so a failure is a `MagicResponse` value and only th
 
 ## Scrubbing rules
 
-`run` installs `SentryTokenScrubber` after `configure`, so it runs first in `beforeSend`, `beforeSendTransaction`, `beforeSendSpan`, `beforeBreadcrumb` and `beforeSendLog` and hands the masked value to the app's hook. It masks query values whose key contains `token`, `password`, `secret`, `signature`, `credential` or `api_key`; path segments bound to a route param whose name contains `token` (from `MagicRouter.instance.allRoutes`, groups included); and on an `http` breadcrumb or span URL any 32+ character opaque segment, a UUID excepted. It only masks, fails closed to `[Filtered]`, and covers streamed spans because `sentry_flutter` 10 streams by default and never builds a transaction.
+`run` installs `SentryTokenScrubber` after `configure`, so it runs first in `beforeSend`, `beforeSendTransaction`, `beforeSendSpan`, `beforeBreadcrumb` and `beforeSendLog` and hands the masked value to the app's hook. It masks query values whose key contains `token`, `password`, `secret`, `signature`, `credential` or `api_key`, or is exactly `code`, `user_code` or `device_code` (`zipcode` and `error_code` stay readable); path segments bound to a route param whose name contains `token` (from `MagicRouter.instance.allRoutes`, groups included); and on an `http` breadcrumb or span URL any 32+ character opaque segment, a UUID excepted. It only masks, fails closed to `[Filtered]`, and covers streamed spans because `sentry_flutter` 10 streams by default and never builds a transaction.
 
 - Set app hooks inside `configure`. A hook assigned after `SentryFlutter.init` replaces the scrubber.
 - Name a credential route param with `token` in it (`:resetToken`), or the route rule does not see it.
