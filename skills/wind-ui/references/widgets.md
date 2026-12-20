@@ -34,7 +34,7 @@ No sub-barrels.
 - **`child` XOR `children`**: for widgets that accept both, the assertion fires at construction. Pass exactly one.
 - **Outlined icon convention**: when using `Icons.*`, prefer the `_outlined` variant. `Icons.settings_outlined`, not `Icons.settings`.
 - **`semanticLabel` for icon-only controls**: `WButton` / `WAnchor` accept `semanticLabel: String?`. An icon-only button (no text child) is nameless to screen readers and Playwright `getByRole('button', { name })` without it; always set it when the child carries no readable text. When set, the child subtree is excluded from semantics, so the label overrides any child text rather than concatenating with it. Prefer it for icon-only controls; omit it when the child already exposes readable text. The label must not contain the word "button"; the role appends it (`'Close button'` becomes "Close button button").
-- **A null `onChanged` means non-interactive**: `WCheckbox`, `WRadio` and `WSwitch` read a null callback exactly like `disabled: true`. No gesture is attached, no tap action reaches assistive technology, semantics report the control as not enabled, and the `disabled:` prefix activates, so a display-only control styled `disabled:opacity-50` renders dimmed. The `checked` / `selected` state is still reported, which is what keeps a read-only control readable. Use it for a summary row, or for a tile whose own tap drives the toggle.
+- **A null `onChanged` means non-interactive**: `WCheckbox`, `WRadio` and `WSwitch` read a null callback exactly like `disabled: true`. No gesture is attached, no tap action reaches assistive technology, semantics report the control as not enabled, and the `disabled:` prefix activates, so a display-only control styled `disabled:opacity-50` renders dimmed. The `checked` / `selected` state is still reported, which is what keeps a read-only control readable. Use it for a summary row. For a tile or row whose own tappable `WAnchor` drives a checkbox, build the box with `WCheckbox.indicator`, which is not disabled (see `WCheckbox` below).
 - **Inline colour escape hatches**:
   - `WDiv(backgroundColor: Color)` overrides any `bg-*` / `dark:bg-*`.
   - `WText(foregroundColor: Color)` and `WIcon(foregroundColor: Color)` override any `text-*` / `dark:text-*`.
@@ -305,6 +305,12 @@ Loading state mechanics:
 - All taps are absorbed via `AbsorbPointer` when loading.
 - Spinner colour resolution chain: explicit `loadingColor` → `styles.color` (from `text-*`, skipped when fully transparent, because `text-transparent` hides the label, not the spinner) → contrast colour (W3C relative-luminance against background) → white fallback.
 
+Label alignment:
+- `justify-center` centres the child on both axes.
+- Without `justify-center`, `items-center` / `items-end` align it on the cross axis only (vertical for a row, horizontal under `flex-col`) and keep it at the start of the main axis, so `inline-flex items-center px-4 h-14` paints its label vertically centred. The button keeps its content size unless a width or height is set.
+- Only the cross axis is loosened: the main axis passes its constraints through, so a `w-full` (or parent-tightened) button still gives a `text-center` child its full width and centres it.
+- No `items-*`, `items-start`, `items-stretch` or `items-baseline` leave the label at the top start.
+
 Disabled state:
 - `disabled: true` blocks all taps and sets the cursor to `SystemMouseCursors.forbidden`.
 - The `disabled:` state prefix activates className branches.
@@ -324,6 +330,7 @@ const WFocusRegion({
   required Widget child,
   String? restoreId,                  // keeps the remembered index in the nearest PageStorage across a new State
   bool reveal = true,                 // scrolls a newly focused descendant fully into view
+  bool remember = true,               // false: no memory, no restore, nothing stored; reveal unchanged
 })
 ```
 
@@ -335,6 +342,7 @@ Memory:
 - A touch, a click or a programmatic `requestFocus()` is never redirected, an Enter handler's or a closing dialog's included. One `HardwareKeyboard` handler shared by every mounted region (it consumes nothing) marks an arrow or Tab press, and the mark is cleared right after the focus change that press requested. Exception: a `requestFocus()` your own arrow or Tab handler makes reads as that key's move.
 - Nesting: an entered region does not restore when its nearest enclosing `WFocusRegion` was entered by the same change (the previous primary focus is not among that region's descendants). The outermost entered region wins, because every region requests from its own listener and the last request would otherwise be an inner row's. A region that stands aside keeps its own memory. Inside an already-focused outer region, an inner region restores normally (row to row inside a body).
 - A changed `restoreId` drops the memory until focus moves again, so a position recorded under one id never applies to another.
+- `remember: false` keeps the group and the reveal but remembers nothing, writes nothing to `PageStorage` and never restores: keyboard entry lands where traversal picks (a desktop page body that wants reveal only). Such a region is walked through, never picked, when the outermost entered region is chosen, so a remembering row inside it still restores. Switching it off on a mounted region clears the memory and the stored index.
 - Each route owns its `PageStorage`: a page popped and pushed again starts empty unless a `PageStorage` in it names a bucket the app keeps.
 - The index counts descendants built at that moment: a lazy list that disposed items before the remembered one shifts it.
 
@@ -420,9 +428,21 @@ const WCheckbox({
   IconData? checkIcon,               // default Icons.check (MaterialIcons 0xe156)
   Set<String>? states,
 })
+
+const WCheckbox.indicator({          // same props minus onChanged
+  Key? key,
+  required bool value,
+  String? className,
+  String? iconClassName,
+  bool disabled = false,
+  IconData? checkIcon,
+  Set<String>? states,
+})
 ```
 
 State injection: `checked` (when `value: true`) + `disabled` (from `disabled: true` or a null `onChanged`, see section 1) + custom states.
+
+`WCheckbox.indicator` is the box of a control whose enclosing tappable `WAnchor` owns focus, Enter / Space and the tap (a box + label row). Its anchor has no focus node and no gesture, so it is never a stop and publishes no tap action; it inherits the enclosing anchor's primary focus and disabled state, so `focus:` / `disabled:` classes on the box light from the row, and the row's focus rect (box + label) is what directional traversal and reveal measure. Not the same as `onChanged: null`: it reports enabled and keeps `disabled:` off unless `disabled: true` or the row is disabled. `WFormCheckbox`'s labelled row uses it.
 
 Default className (your `className` is appended after it, so a token you pass wins over the same family here):
 ```
@@ -488,6 +508,7 @@ Behaviour:
 - Opening the menu clears the search and puts the visible list back to `options`, so rows fetched through `onLoadMore` are gone. `onOpen` fires there: a paginating caller resets its cursor, or the next scroll asks for the page after the one the reader can see. Only reset if `options` resets too; a caller that mirrors fetched pages into `options` would re-fetch and duplicate.
 - Horizontal clamp: the menu is offset with `computeHorizontalClamp` (the helper `WPopover` uses), so a menu wider than the room to the right of the trigger (a narrow chip trigger, a fixed-width `menuClassName` such as `w-64`) is seated 8 px inside the window edge, on the downward and the open-upward path. A menu that fits is not moved. The 8 px inset holds only while the menu fits in the window with 8 px to spare: a menu between that and the window width sits flush with the right edge, and a menu wider than the window keeps its left edge 8 px in and overflows on the right, because the menu width is not capped.
 - Dark mode: every default colour carries a `dark:` peer (surface `bg-white dark:bg-gray-800`, trigger, chevron, chips, search border, empty text, menu border and shadow, check icons), so no `menuClassName` is needed to fix a white menu in dark mode. A `menuClassName` with no background class (only a radius or a shadow) keeps the default surface; any background it sets, including `bg-transparent`, wins.
+- Custom trigger: the select publishes its hover, focus and disabled state above `triggerBuilder` / `multiTriggerBuilder` output, so a `WDiv('focus:ring-2 ...')` returned there lights while the select is focused and is not a second Tab stop; the select stays one stop and Enter opens it.
 - Keyboard, menu closed: a focused trigger opens on Enter, NumpadEnter, Space, ArrowDown or the remote activation keys (D-pad centre `select`, `gameButtonA`); other keys are not consumed.
 - Keyboard, menu open: ArrowUp / ArrowDown move the highlight to the next enabled option (disabled ones are skipped, no wrap); Home / End jump to the first / last enabled option; Enter, NumpadEnter, Space, `select` or `gameButtonA` select the highlighted option (single mode calls `onChange`, closes and refocuses the trigger; multi mode toggles and stays open); Escape closes and refocuses the trigger. The highlight is the hover state, so `itemBuilder`'s `isHovered` reflects it. A keyboard open highlights the selected option (else the first enabled one); a pointer open starts with none. The highlighted row scrolls into view.
 - Keyboard with `searchable: true`: opening moves focus to the search field (even away from another focused text field) and ArrowUp, ArrowDown, Enter and Escape work from it; Space and Home / End stay with the field. With no match and `onCreateOption` set, Enter runs the create action.
@@ -755,6 +776,8 @@ WFormCheckbox({                      // not const
 ```
 
 Layout: checkbox + label side-by-side (8 px gap) in a row; error/hint rendered below with `pl-8 pt-1`.
+
+Focus: one Tab / D-pad stop whatever the label or hint, and the stop is the row: its `WAnchor` takes focus, Enter / Space and the tap (on box or label, toggles once), so its focus rect spans box + label for arrow-key traversal and reveal. The box is a `WCheckbox.indicator` that inherits the row's focus, so put `focus:` classes in `className` (they style the box). The label merges into the box's checked semantics node. Disabled: not focusable, inert.
 
 ### `WFormDatePicker extends FormField<DateTime>`
 
