@@ -228,7 +228,10 @@ Resolves `Magic.make<NetworkDriver>('network')`.
 | `Http.get(String url, {Map<String, dynamic>? query, Map<String, String>? headers})` | `Future<MagicResponse>` | GET with optional query params. |
 | `Http.post(String url, {dynamic data, Map<String, String>? headers})` | `Future<MagicResponse>` | POST with body. |
 | `Http.put(String url, {dynamic data, Map<String, String>? headers})` | `Future<MagicResponse>` | PUT with body. |
+| `Http.patch(String url, {dynamic data, Map<String, String>? headers})` | `Future<MagicResponse>` | PATCH with body. |
 | `Http.delete(String url, {Map<String, String>? headers})` | `Future<MagicResponse>` | DELETE. |
+| `Http.timeout(Duration duration)` | `PendingRequest` | Limit for one request; call a verb on it. |
+| `Http.retry(int times, {Duration? delay})` | `PendingRequest` | Total attempts of a `get`; any other verb after it throws a `StateError`. |
 | `Http.upload(String url, {required Map<String, dynamic> data, required Map<String, dynamic> files, Map<String, String>? headers})` | `Future<MagicResponse>` | Multipart file upload. |
 
 **Testing utilities:**
@@ -237,6 +240,7 @@ Resolves `Magic.make<NetworkDriver>('network')`.
 |-----------|-------------|-------|
 | `Http.fake([dynamic stubs])` | `FakeNetworkDriver` | Swap real driver for testing. No args = all 200. Map = URL pattern stubs (`*` wildcard). `FakeRequestHandler` = callback stub. |
 | `Http.response([dynamic data, int statusCode = 200])` | `MagicResponse` | Build a stub response. Use as values in the `fake()` stubs map. |
+| `Http.failure(MagicNetworkFailure kind)` | `MagicResponse` | Stub a request nobody answered (status `0`). `fake.stubSequence(pattern, [...])` answers a list in order. |
 | `Http.unfake()` | `void` | Restore real driver. Call in `tearDown`. |
 
 ```dart
@@ -420,13 +424,14 @@ The facade class is `MagicRoute`. Resolves `MagicRouter.instance`.
 | Signature | Return Type | Notes |
 |-----------|-------------|-------|
 | `MagicRoute.page(String path, Function handler)` | `RouteDefinition` | Register a page route; returns definition for fluent chaining. |
-| `MagicRoute.group({String? prefix, List middleware, String? as, Widget Function(Widget)? layout, String? layoutId, LayoutPageWrapper? wrapPage, Clip clipBehavior = Clip.hardEdge, required void Function() routes})` | `void` | Group routes with shared prefix/middleware; `wrapPage` wraps each shell page in its own route; `clipBehavior` is the shell navigator's clip. |
-| `MagicRoute.layout({String? id, required Widget Function(Widget child) builder, LayoutPageWrapper? wrapPage, Clip clipBehavior = Clip.hardEdge, required List<RouteDefinition> routes})` | `void` | Persistent shell layout for nested routes. |
+| `MagicRoute.group({String? prefix, List middleware, String? as, Widget Function(Widget)? layout, String? layoutId, LayoutPageWrapper? wrapPage, Clip clipBehavior = Clip.hardEdge, bool transparentPages = false, required void Function() routes})` | `void` | Group routes with shared prefix/middleware; `wrapPage` wraps each shell page in its own route; `clipBehavior` is the shell navigator's clip; `transparentPages` draws the shell's pages over the layout with no opaque ground. |
+| `MagicRoute.layout({String? id, required Widget Function(Widget child) builder, LayoutPageWrapper? wrapPage, Clip clipBehavior = Clip.hardEdge, bool transparentPages = false, required List<RouteDefinition> routes})` | `void` | Persistent shell layout for nested routes. |
 | `MagicRoute.resource(String name, ResourceController controller, {List<String>? only, List<String>? except})` | `List<RouteDefinition>` | Auto-wire canonical GET routes (index/create/show/edit) to a `ResourceController` mixin. Each definition gets a `{slug}.{method}` name + title. Throws `ArgumentError` for unknown method names in `only`/`except`. |
 | `MagicRoute.to(String path, {Map<String, String>? query})` | `void` | Navigate to path - no BuildContext needed. |
 | `MagicRoute.toNamed(String name, {Map<String, String> params, Map<String, String> query})` | `void` | Navigate by named route. |
 | `MagicRoute.push(String path)` | `void` | Push path onto the navigation stack. Before the `Router` widget has parsed a location (a cold-start deeplink) it replaces instead: there is no stack to push onto yet, and pushing leaves an empty location behind that `currentLocation`, `pathParameter` and `queryParameter` all read. `to()` on a `.stacked()` route answers the same way. Throws `StateError` when the router is not initialised. |
 | `MagicRoute.back({String? fallback})` | `void` | Pop the current route. Works across shell routes via history tracking. Uses `fallback` path when history is empty. |
+| `MagicRoute.backTo(String path, {String? fallback})` | `void` | Close every page above the nearest earlier page opened at `path`, in one move; that page and those under it keep their state (breadcrumbs). Query compared only when `path` has one. Each closing page's `canDismiss` exit guard is asked, top first, and one refusal closes nothing (a `PopScope` or `MagicForm.onWillPop` is not asked). Top already at `path`: no-op. Not in the stack: always `go()` to `fallback ?? path` (stack replaced, no history entry, history cut back to before that page's last visit). Web: one `history.go(-n)` when every closing page owns its entry, Forward reopens them one per press, and the guards are asked again on the browser's restore, so a guard that refuses then leaves the old page with the URL moved. Throws `StateError` when the router is not initialised. |
 | `MagicRoute.replace(String path)` | `void` | Replace current route in history. |
 | `MagicRoute.config` | `GoRouter` | **Getter.** Pass to `MaterialApp.router(routerConfig:)`. |
 
@@ -450,6 +455,7 @@ MagicRoute.group(
 MagicRoute.to('/users/42');
 MagicRoute.toNamed('users.show', params: {'id': '42'});
 MagicRoute.back();
+MagicRoute.backTo('/users');  // breadcrumb: close the pages above /users
 MagicRoute.replace('/home');
 
 // App setup:

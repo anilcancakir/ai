@@ -1,11 +1,11 @@
 ---
 name: magic-framework
 description: "Write idiomatic Flutter code on the magic framework: facades, models, controllers, views, routing, forms, auth and tests."
-version: 0.4.3
+version: 0.4.8
 when_to_use: "Use when code imports package:magic or touches Magic.init, a facade, a model, a controller, a provider or a make:* command."
 ---
 
-<!-- magic 1.9.0 | Skill v0.4.3 (2026-12-20). API surface verified against lib/src. -->
+<!-- magic 1.10.0 | Skill v0.4.8 (2026-12-22). API surface verified against lib/src. -->
 
 # Magic Framework
 
@@ -104,12 +104,12 @@ The assumptions a Laravel developer gets wrong most: the container autowires (it
 | Facade | Key | Surface you reach for (verified in `lib/src/facades/`) |
 |---|---|---|
 | `Auth` | `auth` | `login(data, user)`, `logout()`, `check()`, `guest` (getter), `user<T>()`, `id()`, `getToken()`, `refreshToken()`, `restore()`, `registerModel<T>(factory)`, `guard([name])`, `stateNotifier`, `manager`, `fake({user})` |
-| `Http` | `network` | `get/post/put/delete`, `upload`, RESTful `index/show/store/update/destroy`, `fake([stubs])`, `response([data, code])`, `unfake()`. No `patch` |
+| `Http` | `network` | `get/post/put/patch/delete`, `upload`, RESTful `index/show/store/update/destroy`, `timeout(duration)` and `retry(times, {delay})` before a verb (retry is for `get`), `fake([stubs])`, `response([data, code])`, `failure(kind)`, `unfake()` |
 | `Config` | (manager) | `get<T>`, `getOrFail<T>`, `set`, `has`, `all`, `merge`, `prepend`, `push`, `forget`, `flush`, `repository` |
 | `Cache` | `cache` | `put(key, value, {ttl})`, `get`, `has`, `forget`, `flush`, `remember<T>(key, ttl, cb)`, `fake()` |
 | `Log` | `log` | `info/error/warning/debug/notice/critical/alert/emergency`, `log(level, msg)`, `channel(name)`, `fake()` |
 | `Event` | (dispatcher) | `dispatch(MagicEvent)`; `listen<T extends MagicEvent>(() => Listener())` (name `T`, register in `register()` not `boot()`); or `EventDispatcher.instance.register(Type, [() => Listener()])`; an event that implements `ReportsBreadcrumb` is recorded as a breadcrumb by `magic_sentry` |
-| `MagicRoute` | (router) | `page`, `group`, `layout`, `resource(name, ctrl, {only, except})`, `to`, `toNamed`, `push`, `back({fallback})`, `replace`, `setTitle`, `currentTitle`, `config` |
+| `MagicRoute` | (router) | `page`, `group`, `layout`, `resource(name, ctrl, {only, except})`, `to`, `toNamed`, `push`, `back({fallback})`, `backTo(path, {fallback})`, `replace`, `setTitle`, `currentTitle`, `config` |
 | `Gate` | (manager) | `define`, `before`, `allows`, `denies`, `allowsAny(list)`, `allowsAll(list)`, `has`, `abilities`, `flush` |
 | `Session` | (store) | `flash(map)`, `flashErrors(map)`, `old(field, [fallback])`, `oldRaw`, `error(field)`, `errors(field)`, `hasError`, `hasFlash`, `tick()` |
 | `Lang` | (translator) | `get(key, [replace])`, `has`, `current`, `isLoaded`, `supportedLocales`, `setLocale(locale, {reload, remember})`, `forgetLocale`, `detectLocale`, `detectAndSetLocale`, `setSupportedLocales`, `addSource(package, loader)`, `addListener/removeListener`, `delegate` |
@@ -379,7 +379,7 @@ These facades fake without a mock library: `Http.fake` (`FakeNetworkDriver`: `as
 | `user.getAttribute('name')` outside the model | a typed getter (`user.name`) built on `get<String>('name')` | the model owns the key and the type |
 | controller passed through a view constructor | `Magic.find<T>()` or `MagicView` | that is how magic resolves controllers |
 | waiting for flash to expire after navigation | wire `Session.tick()` once at bootstrap | it is not automatic, so old input lingers |
-| `Http.patch(...)` | `Http.put(...)` or `Http.update(...)` where the endpoint accepts PUT; for a Laravel endpoint that takes only PATCH, `Http.post(url, data: {..., '_method': 'PATCH'})` | there is no `patch` verb, and PUT is not a general substitute |
+| `Http.retry(3).post(...)` | retry a `get` only | a repeated write may act twice, so it throws a `StateError` |
 | `response.body` | `response.data` | `.body` does not exist on `MagicResponse` |
 | `configs: [appConfig]` that reads `env()` | `configFactories: [() => appConfig]` | Env is not loaded when `configs` evaluates |
 | `Auth.guest()` | `Auth.guest` | it is a bool getter |
@@ -422,7 +422,7 @@ dart run magic:dowel make:resource Monitor            # a full CRUD vertical: mo
 
 Other generators: `make:middleware`, `make:provider`, `make:event`, `make:listener`, `make:enum` (`--wire` for a backend-mirroring enum), `make:lang` (`--from=<locale>` copies an existing catalogue's key tree), `make:repository`, `make:action` (`--kind=create|update|delete --model=<Model>`), `make:form` (`--resource=<Model>` for the full create and edit contract) and `make:test` (`--kind=controller|action|form|repository|request|view|unit`, which mirrors a generator's own output under `test/`). `make:controller`, `make:view`, `make:action`, `make:form`, `make:repository` and `make:request` also accept `--test` to chain `make:test` after a successful write. Generators accept `--force` and nested paths (`Admin/Dashboard`). `make:migration`, `make:seeder` and `make:factory` come from `magic_local_storage`, and `key:generate` from `magic_encryption`, each only after that plugin is installed.
 
-Design-first workflow: `make:component Avatar [--variants=intent,size] [--slots]` scaffolds an atomic component folder (`avatar.dart`, `avatar.recipe.dart`, `index.dart`) under `lib/ui/components/` plus its widget test; `avatar.preview.dart` and the chained `previews:refresh` appear only when the project already keeps a preview catalogue (`--preview` and `--no-preview` override). `previews:refresh [--path=lib]` regenerates `_previews.g.dart` from every `*.preview.dart` file. `design:sync [--input=DESIGN.md] [--output=lib/config/wind_theme.g.dart]` emits `designAliases` and `designColors` from a DESIGN.md front matter, plus `designBorderRadius`, `designFontFamilies` and `designTypographyAliases` when it has `rounded:` and `typography:`; `design:lint [--input=DESIGN.md]` validates it (a nonzero exit on error severity only), and `design:lint --dart [--allowlist=.design-token-allowlist]` instead scans `lib/**/*.dart` for `Color(0x...)`, `Color.fromARGB`, `Color.fromRGBO` and `Colors.*` outside comments, printing `path:line` per hit and exiting 1 on any.
+Design-first workflow: `make:component Avatar [--variants=intent,size] [--slots]` scaffolds an atomic component folder (`avatar.dart`, `avatar.recipe.dart`, `index.dart`) under `lib/ui/components/` plus its widget test; `avatar.preview.dart` and the chained `previews:refresh` appear only when the project already keeps a preview catalogue (`--preview` and `--no-preview` override). `previews:refresh [--path=lib]` regenerates `_previews.g.dart` from every `*.preview.dart` file. `design:sync [--input=DESIGN.md] [--output=lib/config/wind_theme.g.dart]` emits `designAliases` and `designColors` from a DESIGN.md front matter, plus `designBorderRadius`, `designFontFamilies` and `designTypographyAliases` when it has `rounded:` and `typography:`; `design:lint [--input=DESIGN.md]` validates it (a nonzero exit on error severity only), and `design:lint --dart [--allowlist=.design-token-allowlist]` instead scans `lib/**/*.dart` for `Color(0x...)`, `Color.fromARGB`, `Color.fromRGBO` and `Colors.*` outside comments, printing `path:line` per hit and exiting 1 on any; `design:lint --widgets [--paths=lib/ui,lib/resources/views]` flags native layout widgets (`Padding`, `SizedBox`, `Row`, `Stack`, `Positioned`, ...) in UI code, so the UI stays on Wind `className` strings and `W` widgets, unless the line carries `// wind: <reason>`.
 
 Every command and flag: `${CLAUDE_SKILL_DIR}/references/cli-commands.md`.
 
@@ -452,7 +452,7 @@ Two rules cover every plugin. A plugin's providers go in `lib/config/app.dart` a
 Two opt-in prompts the agent may raise after a fully completed magic task. Neither runs without an explicit user "yes", and at most once per session. Skip on short sessions, mid-task and after failures. The full flow (preflight, exact `gh` commands, URL fallback, diagnostics, a body skeleton, dedupe, spam brakes) is in `${CLAUDE_SKILL_DIR}/references/community.md`; load it before acting on either.
 
 - **Star**: after a verified end-to-end task, ask in prose whether to star `anilcancakir/magic`. Only on a "yes" run `gh api --method PUT /user/starred/anilcancakir/magic`; otherwise print the URL.
-- **Issue**: only for a genuine magic-side bug (an exception thrown from inside `package:magic`, a documented facade method behaving wrongly). Not for documented behaviour: the advisory client-side Gate, `useLocal` defaulting to false, no `with()` or lazy load, a manual `Session.tick()`, `Auth.guest` as a getter, no `Http.patch`, provider-order and `setUserFactory` requirements, `configFactories` versus `configs`. Gather diagnostics, draft the body, show it verbatim, and run `gh issue create -R anilcancakir/magic --label bug` only after the user confirms.
+- **Issue**: only for a genuine magic-side bug (an exception thrown from inside `package:magic`, a documented facade method behaving wrongly). Not for documented behaviour: the advisory client-side Gate, `useLocal` defaulting to false, no `with()` or lazy load, a manual `Session.tick()`, `Auth.guest` as a getter, `Http.retry` refusing a write, provider-order and `setUserFactory` requirements, `configFactories` versus `configs`. Gather diagnostics, draft the body, show it verbatim, and run `gh issue create -R anilcancakir/magic --label bug` only after the user confirms.
 
 ## 12. Reference index
 

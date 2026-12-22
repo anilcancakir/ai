@@ -115,6 +115,7 @@ MagicRoute.group(
 | `layoutId` | `String?` | Groups sharing a `layoutId` share one `ShellRoute`; without one, or with a different one, the group is a separate shell |
 | `wrapPage` | `Widget Function(Widget page, GoRouterState state)?` | Wraps each page of the layout inside its own route with that page's state; merged groups share the first one declared; overlays are not wrapped |
 | `clipBehavior` | `Clip` | How the shell's navigator clips its pages, default `Clip.hardEdge` (go_router's); `Clip.none` lets a page paint past a layout sized to its content, such as a focus ring on a card's edge; merged groups take the first group's clip |
+| `transparentPages` | `bool` | Draw the layout's pages over it with a transparent `Material` instead of the opaque page ground, for a layout that paints a backdrop; default `false`; merged groups are see-through when any group asks; an animated push inside shows the outgoing page through until it ends; needs `layout:` |
 | `routes` | `void Function()` | Callback to register child routes |
 
 ## Resource Routes (ResourceController)
@@ -356,6 +357,21 @@ MagicRoute.back();
 
 // Go back with explicit fallback when history stack is empty
 MagicRoute.back(fallback: '/home');
+
+// Go back to an earlier page in the stack (a breadcrumb): closes every page
+// above the nearest one opened at the path, which keeps its state. Query
+// compared only when the path has one. Each closing page's canDismiss exit
+// guard is asked, top first, and one refusal closes nothing; a PopScope or
+// MagicForm.onWillPop is not asked.
+// Not in the stack: go() to the fallback, else to the path, as a fresh root,
+// however much history there is; the history is cut back to before the last
+// visit to that page, so the next back() leaves it.
+// Web: one history.go(-n) when every closing page owns its browser entry;
+// Forward reopens them one per press, and the guards are asked again when the
+// browser restores the target entry, so a guard that refuses then leaves the
+// app on the old page with the URL moved.
+MagicRoute.backTo('/files/movies');
+MagicRoute.backTo('/files/movies', fallback: '/files');
 
 // Replace current route (swaps last history entry, no stack growth)
 MagicRoute.replace('/home');
