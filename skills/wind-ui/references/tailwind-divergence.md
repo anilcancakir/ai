@@ -25,7 +25,7 @@ The base rule: Wind aims for syntactic familiarity, not semantic equivalence. Mo
 | Wrapping | `flex-wrap` (CSS flex-wrap property) | `wrap` (Flutter `Wrap` widget is structurally separate from `flex`) |
 | Container layout | `flex` works on any element | `flex` requires `WDiv`; raw `Container` does not parse className |
 | `dark:` opt-in | Optional (use only when needed) | Required for every colour token; missing peer is a bug |
-| Unknown tokens | Build-time warning or ignored depending on config | No-op at runtime (dropped). A one-time `kDebugMode` `debugPrint` names the token only when no parser claims the bare token left after its last `:` (a class with an unknown or inactive prefix is removed earlier, with no hint); a recognised family with an unsupported value (e.g. `text-7xl`, claimed by `text-*`) drops silently with no hint. Valid tokens handled outside the parser map (widget-consumed `object-*`, the `inline-flex`/`inline-block`/`inline` display keywords, inert compat tokens like `transition-colors` / `antialiased` / `sr-only` / `tabular-nums`) are exempt, so the hint targets genuine unknown-family typos |
+| Unknown tokens | Build-time warning or ignored depending on config | No-op at runtime (dropped). A one-time `kDebugMode` `debugPrint` names the token only when no parser claims the bare token left after its last `:` (a class with an unknown or inactive prefix is removed earlier, with no hint); a recognised family with an unsupported value (e.g. `text-7xl`, claimed by `text-*`) drops silently with no hint. Valid tokens handled outside the parser map (widget-consumed `object-*`, the `inline-flex`/`inline-block`/`inline` display keywords, inert compat tokens like `transition-colors` / `antialiased` / `sr-only`) are exempt, so the hint targets genuine unknown-family typos |
 | Important modifier | `!flex` (v3) or `flex!` (v4) | Not implemented |
 | Container queries | `@container`, `@sm:`, `@max-md:` | Not implemented; viewport-only |
 | Group / peer state | `group-hover:`, `peer-focus:` | Not implemented; use `states: Set<String>` |
@@ -52,7 +52,8 @@ The base rule: Wind aims for syntactic familiarity, not semantic equivalence. Mo
 | `bg-red-500/50` | Colour with 50% opacity (v3.x+) | Same syntax, same semantics |
 | `dark:bg-gray-900` | Active only when dark mode is enabled | Active only when `WindThemeData.brightness == Brightness.dark`; required to pair every colour |
 | `divide-x-N` | Inserts borders between children | Not implemented; use explicit borders on children |
-| Spacing scale | 0, 0.5, 1, 1.5, ..., 96 with gaps; `0.25rem` per step | Same scale, but unit is 4 px (`baseSpacingUnit`); arbitrary values do not support percentages for padding / margin / positioning |
+| Spacing scale | 0, 0.5, 1, 1.5, ..., 96 with gaps; `0.25rem` per step | Same scale, but unit is 4 px (`baseSpacingUnit`); arbitrary `%` works for padding (`WDiv`, `WText`) and offsets, not for margin |
+| `flex-1 p-[10%]` | Padding is 10% of the flex container's width | 10% of the item's own share of the row: the `LayoutBuilder` sits inside the `Expanded`. Outside a flex item it is the parent's width, as in CSS, but an unbounded width (a row child without `flex-1`, an `absolute` child without both horizontal edges) uses the screen's |
 | Colour shade scale | 50, 100, 200, ..., 950 (11 steps) | Same (50 through 950) |
 | Default breakpoints | sm 640, md 768, lg 1024, xl 1280, 2xl 1536 (px) | Identical |
 | `transition` / `transition-all` | Implicit transitions on all properties | Bare `transition` not wired; pair `duration-N` + `ease-*` instead |
@@ -76,7 +77,7 @@ When a className inherited from a web project includes any of these, expect sile
 ### Spacing
 - `ps-N` / `pe-N` / `ms-N` / `me-N` (logical inline-start/end); use `pl-` / `pr-` / `ml-` / `mr-` (physical) instead
 - `-m-N` / `-mt-N` etc. (negative margins); restructure layout
-- `p-[10%]` or any `%` arbitrary for padding / margin
+- `m-[10%]` or any `%` arbitrary for margin (padding takes `%` on `WDiv` and `WText`, not on `WButton` or `WInput`)
 
 ### Sizing
 - `w-auto` / `h-auto` (omit; Flutter defaults to intrinsic)
@@ -85,10 +86,9 @@ When a className inherited from a web project includes any of these, expect sile
 
 ### Position
 - `fixed` / `sticky` (recognised, no visual effect; use Material `SliverAppBar` for sticky behaviour)
-- `%` for offsets (`left-[50%]`)
 
 ### Border
-- `border-dashed` / `border-dotted` (recognised, not rendered)
+- `border-dashed` / `border-dotted` with differing side widths (`border-t border-b-4`): each side is a straight run, so the rounded corners of such a border are not drawn. Equal sides follow the rounded outline as in CSS.
 - `divide-x-N` / `divide-y-N` (use explicit borders)
 
 ### Effects (entire families absent)
@@ -121,10 +121,10 @@ When a className inherited from a web project includes any of these, expect sile
 ### Transitions / animations
 - Bare `transition` / `transition-all` / `transition-colors` / `transition-opacity` / `transition-transform` (only `duration-*` + `ease-*` wire)
 - `delay-N`
-- `motion-safe:` / `motion-reduce:`
+- `motion-safe:` / `motion-reduce:` (reduced motion is honoured without a class, see `tokens.md` section 11)
 
-### Transforms (entire family absent)
-- `scale-N` / `scale-x-*` / `scale-y-*`
+### Transforms (absent except the uniform `scale-N` / `scale-[0.97]`)
+- `scale-x-*` / `scale-y-*`
 - `rotate-N` / `rotate-x-*` / `rotate-y-*` / `rotate-z-*`
 - `translate-x-*` / `translate-y-*` / `translate-z-*`
 - `skew-x-*` / `skew-y-*`
@@ -139,7 +139,6 @@ When a className inherited from a web project includes any of these, expect sile
 - `selection:` / `placeholder:` / `marker:` / `file:`
 - `motion-safe:` / `motion-reduce:` / `print:`
 - `focus-within:` / `focus-visible:`
-- `active:` as an automatic press state (no widget tracks press; it applies only through `states: {'active'}`)
 
 ### Container queries
 - `@container`, `@sm:`, `@md:`, `@lg:`, `@max-md:`, named containers (`@sm/sidebar:`): viewport-only in Wind
@@ -251,7 +250,8 @@ hyphens-* / indent-*   → drop
 filter / backdrop-* /  → drop (Flutter Compositing or BackdropFilter for blur)
   blur-* / brightness-*
   / contrast-* / etc.
-scale-* / rotate-* /   → drop (use AnimatedContainer / Transform.scale / Transform.rotate)
+scale-N                → same name on WDiv and WButton (no scale-x-* / scale-y-*)
+rotate-* /             → drop (use Transform.rotate / Transform.translate)
   translate-* / skew-*
 divide-x-* / divide-y-*→ drop (add explicit borders on children)
 text-7xl / -8xl / -9xl → cap at text-6xl
@@ -263,7 +263,6 @@ ms-* / me-*            → ml-* / mr-*
 -m-N (negative margin) → restructure (Wind does not support)
 w-auto / h-auto        → drop
 fixed / sticky         → drop (use Material SliverAppBar / FAB / Drawer)
-top-[50%] (% offset)   → use a fractional positioned wrapper or restructure
 shadow-2xl / -xl /     → same name, same semantics (v3 scale)
   -lg / -md / -sm
 rounded-*              → same name, same semantics (v3 scale)

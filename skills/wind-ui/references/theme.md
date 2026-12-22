@@ -24,7 +24,7 @@ Customising `WindThemeData`, brightness control, breakpoint scale, platform pref
 ```yaml
 # pubspec.yaml
 dependencies:
-  wind_kit: ^1.18.0
+  wind_kit: ^1.19.0
   material_ui: ^1.11.0
 ```
 
@@ -85,6 +85,7 @@ WindThemeData({
   double baseSpacingUnit = 4.0,                    // p-1 = baseSpacingUnit; p-4 = 4 × baseSpacingUnit
   Color ringColor = const Color(0xFF3B82F6),       // fallback ring colour (blue-500)
   Map<String, double>? opacities,                  // opacity-* key → 0-1
+  Map<String, double>? scales,                     // scale-* key → painted factor (1.0 = own size)
   Map<String, int>? zIndices,                      // z-* key → integer
   Map<String, List<BoxShadow>>? shadows,           // shadow-* key → BoxShadow list
   Map<String, Duration>? transitionDurations,      // duration-* key → Duration
@@ -134,6 +135,8 @@ WindThemeData({
 **Transition curves**: `linear`, `in`, `out`, `in-out`.
 
 **Animations**: `animate-spin`, `animate-ping`, `animate-pulse`, `animate-bounce`, `animate-none`.
+
+**Scales**: `0`, `50`, `75`, `90`, `95`, `100`, `105`, `110`, `125`, `150` (percent of the own size).
 
 ---
 
@@ -203,7 +206,7 @@ class WindThemeController extends ChangeNotifier {
 
 `toggleTheme()` is the user-driven dark-mode switch. It deliberately disables `syncWithSystem` so a user choice does not get overridden the next time the OS theme changes. `resetToSystem()` re-enables sync. `updateTheme` takes no `syncWithSystem`: sync is turned off by `toggleTheme()` and turned on by `resetToSystem()`; to set it directly, pass a new `WindThemeData` to `setTheme`.
 
-The parser cache key does not include the theme's maps. After `updateTheme(colors: ...)` a cached `bg-primary` keeps the old colour, and a nested `WindTheme` with different colours renders the outer theme's. Call `WindParser.clearCache()` after `setTheme` / `updateTheme` changes anything but brightness or `television`. A nested `WindTheme` may differ from its parent only in brightness.
+The parser cache key stands for every value of the theme, so `updateTheme(colors: ...)`, `setTheme` and a nested `WindTheme` with its own colours or scales each get their own parsed styles, with no `WindParser.clearCache()` call. Equal themes share their entries. The cache holds eight distinct themes and starts over at the ninth, so animating a theme value frame by frame parses on every frame: animate the widget instead.
 
 `WindThemeData` implements value `==` / `hashCode`, so passing a fresh default `WindThemeData()` on a rebuild no longer clobbers a `toggleTheme()` choice or forces a spurious rebuild: an equal value is a no-op.
 

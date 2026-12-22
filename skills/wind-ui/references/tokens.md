@@ -31,10 +31,10 @@ The parsers run first-match-wins. Order within className matters: last class wit
 `WindParser.parse(className, context)` produces an immutable `WindStyle`. Cache key:
 
 ```
-className + activeBreakpoint + brightness + platform + television + sorted(activeStates).join(',')
+className + activeBreakpoint + theme + platform + sorted(activeStates).join(',')
 ```
 
-The key leaves out the theme's maps. Cache hit-rate is near-100% in production; the cache survives hot reload. Cleared via `WindParser.clearCache()` (required in `setUp()`, and after any runtime theme change other than brightness or `television`).
+A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry. The key stands for every value of the theme, so a runtime theme change needs no call. Cache hit-rate is near-100% in production; the cache survives hot reload. Cleared via `WindParser.clearCache()` (required in a test's `setUp()`).
 
 Resolution:
 - Each token is matched against parsers in registration order; the first parser whose `canParse()` returns `true` claims it.
@@ -77,7 +77,10 @@ Inline colour escape hatches that bypass the cache key:
 | `justify-start` / `-end` / `-center` / `-between` / `-around` / `-evenly` | `MainAxisAlignment` |
 | `items-start` / `-end` / `-center` / `-baseline` / `-stretch` | `CrossAxisAlignment` |
 | `align-content-start` / `-end` / `-center` / `-between` / `-around` / `-evenly` / `-stretch` | Wrap-only, `WrapAlignment` for runs (`-stretch` maps to start) |
-| `align-self-start` / `-end` / `-center` / `-stretch` / `-auto` (or the `self-*` shorthand) | Per-child cross-axis override. `-stretch` and `-auto` currently map to centre: `self-stretch` centres the child instead of stretching it, so set the height explicitly |
+| `align-self-start` / `-end` / `-center` / `-stretch` / `-auto` (or the `self-*` shorthand) | Per-child cross-axis override on a `WDiv`, `WText` or `WButton`, or a widget whose root `WDiv` carries it (`WCard`, `WBadge`, `WAnchor > WDiv`; a box in between, such as another `WDiv` or a `SizedBox`, takes it out of the flex): vertical in a row, wrap run and grid cell, horizontal in a column. The main axis is never touched (a `justify-between` or `overflow-hidden` row, a wrap run, a `flex-1` share keep the child where it was). `-stretch` fills a bounded cross axis, `-auto` defers to `items-*`. Needs a bounded cross axis, like `items-stretch`. Outside a flex parent or grid a lone `self-*` also sets the horizontal axis (`self-end` is the bottom-end corner) |
+| `justify-self-start` / `-center` / `-end` / `-stretch` / `-auto` | Horizontal placement in a grid cell and outside a flex parent (a flex parent ignores it, as CSS does). Outside, vertically centred unless `self-*` sets that axis: `justify-self-start` is `Align(alignment: AlignmentDirectional.centerStart)`. `justify-self-auto` resets the axis even after `place-self-*` |
+| `place-self-start` / `-center` / `-end` / `-stretch` / `-auto` | Both axes at once: `place-self-end` is the bottom-end corner. A later `self-*` or `justify-self-*` overrides its own axis |
+| `place-items-start` / `-center` / `-end` | Where the content of a `WDiv` sits inside it: `Stack.alignment` on a `relative` box (in-flow children move; `absolute` offsets still resolve against the whole box, and an `absolute` child follows the alignment on an axis with no offset), `Container.alignment` otherwise. On a `grid` it places each item in its own cell, and a single child of a grid with no `grid-cols-*` takes the whole width, so `grid place-items-center` centres it. On `WButton`, the label alignment. `place-items-stretch` / `-baseline` and `place-content-*` are not wired |
 | `axis-min` / `axis-max` | Wind-only: `MainAxisSize.min` / `.max` on the parent flex |
 | `grid-cols-N` | N columns (any integer); renders as `Wrap` with computed column widths. Add `items-stretch` for equal-height rows: each row is a real-layout equal-height row (measures each cell, re-lays to at least the tallest via a MIN height, never a tight squeeze), not `IntrinsicHeight`, so cells containing a `flex flex-col`, `h-full`, or `basis-*` stretch without asserting or overflowing (#139, #141); none of those three carries a `LayoutBuilder` any more. A child takes `col-span-N` (or `col-span-full`, `md:col-span-2`): N columns plus the N-1 gaps, capped at the column count, sparse packing, read from the direct child only (a `WDiv`, `WText` or `WButton` with a `className`, or a `style` with `gridColSpan`; a `WAnchor` or plain widget keeps one column; a `hover:` or `focus:` span on the child's own anchor is unsupported, while the enclosing anchor's state applies), ignored under `overflow-x-auto\|scroll`; no `row-span-*` |
 | `order-0` through `order-12` | Child order index |
@@ -108,12 +111,12 @@ Base unit: `4 px` per step (`WindThemeData.baseSpacingUnit`). `p-4` = 16 px.
 
 `N` is any number (`p-0.5`, `p-13` is 52 px) or a container key (`p-md` is 448 px); fractions drop silently; never `p-full` (infinite padding).
 
-Arbitrary: `p-[18px]`, `m-[3.5]`, `pt-[5]`. Suffix `px` optional. **No `%` for padding or margin.**
+Arbitrary: `p-[18px]`, `m-[3.5]`, `pt-[5]`. Suffix `px` optional. Padding takes `%` on `WDiv` and `WText` (`p-[3.55%]`, `pl-[5%]`): every side is that share of the containing block's WIDTH (a `flex-1` item's own share, unlike CSS), an unbounded width uses the screen's (an `absolute` child too, unless `inset-x-*` or `left-*` plus `right-*` bounds it: `absolute top-0 left-0 p-[10%]` pads by a tenth of the SCREEN), and only a `%` builds a `LayoutBuilder` (keep it out of `IntrinsicHeight`). `WButton` and `WInput` ignore a `%` padding class and keep the earlier or default pixels. **No `%` for margin.**
 
 Not supported (silently no-op):
 - `ps-*` / `pe-*` / `ms-*` / `me-*` (logical inline-start/end)
 - Negative margins (`-m-N`, `-mt-N`, etc.)
-- Percentage padding / margin
+- Percentage margin
 
 ---
 
@@ -126,11 +129,12 @@ Not supported (silently no-op):
 | `w-1/2` / `w-1/3` / `w-2/3` / `w-1/4` / `w-3/4` | Fractional (any numerator/denominator) |
 | `w-full` / `h-full` | `widthFactor: 1.0` / `heightFactor: 1.0` |
 | `w-screen` / `h-screen` | Viewport dimensions |
-| `w-[300px]` / `h-[50%]` | Arbitrary (px or `%`; `%` works only on `w-`, `h-` and `size-`) |
+| `w-[300px]` / `h-[50%]` | Arbitrary (px or `%`; among sizing tokens `%` works only on `w-`, `h-` and `size-`) |
 | `min-w-0` / `min-w-full` / `min-w-screen` | Min width |
 | `max-w-xs` / `max-w-sm` / `max-w-md` / `max-w-lg` / `max-w-xl` / `max-w-2xl` ... `max-w-7xl` | Named max-widths from a fixed table in the parser (320 / 384 / 448 / 512 / 576 / 672 / ... 1280 px). `max-w-3xs` / `max-w-2xs` parse to nothing; the theme's `containers` is not read here |
 | `max-w-prose` | 512 px |
 | `max-w-full` / `max-w-screen` | No max, or viewport-wide |
+| `w-96 max-w-10`, `min-w-96 max-w-10` | Resolved as CSS does: the maximum cuts the size (40 px), a minimum above the maximum wins (384 px) |
 | `min-h-0` / `min-h-full` / `min-h-screen` | Min height |
 | `max-h-full` / `max-h-screen` | Max height |
 | `min-w-[100px]` / `max-h-[200px]` | Arbitrary min/max, px only (`min-w-[50%]`, `max-w-[50%]` and `max-h-[200%]` parse to nothing) |
@@ -154,10 +158,10 @@ Wind translates `relative` + child `absolute` into a Flutter `Stack` + `Position
 | `inset-x-N` / `inset-y-N` | Axis pair |
 | `-top-N` / `-right-N` / `-bottom-N` / `-left-N` / `-inset-N` / `-inset-x-N` / `-inset-y-N` | Negative offsets (overhang) |
 | `top-[24px]` / `left-[12px]` / `-inset-[10px]` | Arbitrary px |
+| `left-[50%]` / `top-[25%]` / `-inset-x-[10%]` | Percent of the `relative` box: `top`/`bottom` of its height, `left`/`right` of its width |
 
 Not supported:
 - `fixed` / `sticky` (parser recognises but no visual effect; reserved for future versions)
-- `%` arbitrary for offsets (`left-[50%]` silently ignored)
 
 ---
 
@@ -202,7 +206,7 @@ Custom families via `WindThemeData.colors`: `{'brand': MaterialColor(...)}` make
 | `border-t` / `border-r` / `border-b` / `border-l` | Directional default-width |
 | `border-t-N` / `border-r-N` / `border-b-N` / `border-l-N` | Directional with width |
 | `border-{family}-{shade}` / `border-[#hex]` / `border-{family}-{shade}/{N}` | Colour (with `dark:` peer required) |
-| `border-solid` / `border-none` | Border style (only these two wired; `border-dashed` / `border-dotted` recognised but not rendered) |
+| `border-solid` / `border-dashed` / `border-dotted` / `border-none` | Border style; dashed and dotted keep the width, colour and `rounded-*` classes (dash 3 widths with an equal gap, dots 1 width apart); `border-solid` switches a variant back (`border-dashed hover:border-solid`) |
 
 Border radius:
 
@@ -244,6 +248,15 @@ Opacity:
 |:---|:---|
 | `opacity-{0\|5\|10\|20\|25\|30\|40\|50\|60\|70\|75\|80\|90\|95\|100}` | Preset percentages (`opacity-50` = 50%); 15, 35, 45 and 55 are not steps and drop silently |
 | `opacity-[0.5]` / `opacity-[0.75]` | Arbitrary decimal (clamped to 0-1) |
+
+Scale (`WDiv` and `WButton` only; paint only, the layout size and a button's tap area stay):
+
+| Token | Effect |
+|:---|:---|
+| `scale-{0\|50\|75\|90\|95\|100\|105\|110\|125\|150}` | Theme preset (`WindThemeData.scales`), uniform around the centre |
+| `scale-[0.97]` | Arbitrary factor from 0 up, not a percentage |
+
+Works behind any prefix; animates with `duration-*`, snaps without. `active:scale-[0.97]` is press feedback. A scale that only a breakpoint or `dark:` sets (`md:scale-50`) adds its wrapper when it switches on and remounts the child; write the base beside it (`scale-100 md:scale-50`) to keep the child's `State`.
 
 The slash-syntax `/N` modifier applies only to colours, not as a standalone token.
 
@@ -318,6 +331,8 @@ Order: covered in §2.
 
 **Transform**: `uppercase` / `lowercase` / `capitalize` / `normal-case`. `capitalize` raises the first letter of every word and leaves the rest as typed (`the HTTP client` -> `The HTTP Client`), matching CSS `text-transform: capitalize`. A word runs through letters, digits, underscores and apostrophes, plus any combining mark or invisible format character attached to them (so decomposed NFD text does not capitalise mid-word, while `U+200B` still breaks the word), and anything else opens a new one: `"quoted words"` -> `"Quoted Words"`, `well-known` -> `Well-Known`, `read/write` -> `Read/Write`, while `3rd party` -> `3rd Party` and `l'orange` -> `L'orange` keep theirs. Casing follows the ambient locale (`Localizations.maybeLocaleOf`), so Turkish and Azerbaijani get the dotted/dotless `i` right: under `Locale('tr')`, `uppercase` on `izleyiciler` is `İZLEYİCİLER` and on `kullanılan` is `KULLANILAN`. With no `Localizations` ancestor (a bare widget test, or a subtree outside a `MaterialApp`) it falls back to Dart's locale-independent casing.
 
+**Numeric variants (font-variant-numeric)**: each token sets an OpenType feature on the text style: `tabular-nums` (`tnum`) / `proportional-nums` (`pnum`), `lining-nums` (`lnum`) / `oldstyle-nums` (`onum`), `diagonal-fractions` (`frac`) / `stacked-fractions` (`afrc`), `ordinal` (`ordn`), `slashed-zero` (`zero`). Tokens of different groups combine; within a group (the pairs above) the last one in the className wins. `normal-nums` clears every numeric group. Features compose by tag, never as a replaced list: the start is the inherited features (the enclosing `WDiv` / `WButton` / `DefaultTextStyle`, and a `WText(style:)` base), the numeric groups the className sets replace the inherited ones of the same group (`normal-nums` all numeric ones, an unrelated `ss01` stays), and the features of an explicit `WText(textStyle:)` apply last per tag (its `ss02` is added, its `FontFeature.disable('tnum')` beats `tabular-nums`). So `slashed-zero` inside a `tabular-nums` `WDiv` draws both. Custom widgets building text from a parsed style pass `inheritedFontFeatures: wInheritedFontFeatures(context)` to `toTextStyle` when `style.needsInheritedFontFeatures`, or call `style.resolveFontFeatures(inherited:, explicit:)` when they also merge an explicit `TextStyle` (never for one with `inherit: false`). The typeface has to carry the feature. Variant prefixes (`dark:`, `md:`) follow the same rules as any text token.
+
 **Tracking (letter-spacing)**: em, as in Tailwind: `tracking-tighter` (-0.05em) / `-tight` (-0.025em) / `-normal` (0) / `-wide` (0.025em) / `-wider` (0.05em) / `-widest` (0.1em). The em multiplies the font size the text renders at (`text-*` in the same className, else the inherited `DefaultTextStyle` size, else 14, `kDefaultFontSize`), so `text-sm tracking-tight` is -0.35 px. Arbitrary `tracking-[-0.02em]` is em; `tracking-[1px]` and a bare `tracking-[1]` are logical pixels; both take a sign. A custom widget building text from a parsed `WindStyle` calls `style.toTextStyle(inheritedFontSize: wInheritedFontSize(context))` so the em resolves the same way.
 
 **Leading (line-height)**: `leading-tight` (1.25) / `-snug` (1.375) / `-normal` (1.5) / `-relaxed` (1.625) / `-loose` (2.0). Arbitrary `leading-[24px]`, numeric `leading-6` (6 × 4 px). `leading-none` matches the family but has no theme value, so it drops silently. `rem` inside an arbitrary `leading-[...]` or `text-[...]` is read as px (`text-[1.5rem]` is 1.5 px). After a slash only a number works (`text-xl/8`): a named leading (`text-xl/loose`) reads the theme multiplier (2.0) as pixels and collapses the line height.
@@ -341,6 +356,8 @@ Transition:
 | `ease-linear` / `ease-in` / `ease-out` / `ease-in-out` | Curve |
 
 **Note**: bare `transition` / `transition-all` / `transition-colors` / `transition-opacity` / `transition-transform` tokens are documented but not wired in the parser regex. Pair `duration-N` + `ease-*` to enable transitions on `opacity`, `color`, and `decoration` changes. Wind widgets internally consume `transitionDuration` for `AnimatedOpacity` and similar.
+
+**Reduced motion** is automatic (Android's animator setting, iOS Reduce Motion): `duration-*` applies size, padding, colour and `scale-*` at once and keeps only the opacity fade (Flutter cuts it to a twentieth under Android's setting); `animate-ping` and `animate-bounce` stand still, `animate-spin` and `animate-pulse` keep running.
 
 Animation (all infinite loops):
 
@@ -410,7 +427,6 @@ Custom breakpoints via `WindThemeData.screens`: `{'tablet': 900}` enables `table
 **State (custom):** `selected:` `highlighted:` `new:` `pressed:` `expanded:`, or any string. Pass via `states: Set<String>?`. No registration required.
 
 Not supported as prefixes:
-- `active:` as an automatic press state (no widget tracks press; it applies only when you pass `states: {'active'}`)
 - `group-hover:` / `peer-focus:` / `first:` / `last:` / `odd:` / `even:` / `before:` / `after:` / `focus-within:` / `focus-visible:`
 - `@container` / `@sm:` (container queries), viewport-only
 
@@ -422,11 +438,11 @@ Bracket syntax `[VALUE]` for one-off pixel-exact values where the theme scale do
 
 | Family | Bracket syntax | Examples |
 |:---|:---|:---|
-| Padding | `p-[N]` `pt-[N]` `px-[N]` | `p-[18px]`, `pt-[5]`, `px-[3.5]`. No `%`. `p-[13]` is 13 px, while `p-13` is 52 px. |
+| Padding | `p-[N]` `pt-[N]` `px-[N]` | `p-[18px]`, `pt-[5]`, `px-[3.5]`, `p-[3.55%]` (of the width). `p-[13]` is 13 px, while `p-13` is 52 px. |
 | Margin | `m-[N]` `mt-[N]` `mx-[N]` | Same shape. No `%`. No negatives. |
 | Gap | `gap-[N]` `gap-x-[N]` `space-y-[N]` | Same shape. |
-| Sizing | `w-[N]` `h-[N]` `size-[N]` `min-w-[N]` `max-h-[N]` | `w-[300px]`, `h-[50%]`. `%` works only on `w-`, `h-` and `size-`; `min-*` / `max-*` take px only. |
-| Position offsets | `top-[N]` `left-[N]` `-inset-[N]` | `top-[24px]`. No `%`. Negative prefix `-` works. |
+| Sizing | `w-[N]` `h-[N]` `size-[N]` `min-w-[N]` `max-h-[N]` | `w-[300px]`, `h-[50%]`. Among sizing tokens `%` works only on `w-`, `h-` and `size-`; `min-*` / `max-*` take px only. |
+| Position offsets | `top-[N]` `left-[N]` `-inset-[N]` | `top-[24px]`, `left-[50%]` (of the `relative` box). Negative prefix `-` works. |
 | Aspect ratio | `aspect-[N/M]` | `aspect-[4/3]`, `aspect-[21/9]` |
 | Colours | `bg-[#hex]` `text-[#hex]` `border-[#hex]` `shadow-[#hex]` `ring-[#hex]` `fill-[#hex]` `stroke-[#hex]` | 3, 4, 6, or 8 hex digits with `#` |
 | Colour opacity | `{token}/{N}` | `bg-red-500/50`, `text-blue-300/75`. N is 0-100. |
@@ -481,7 +497,7 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 **Layout / flex:**
 - `flex-nowrap` (default; omit `wrap`)
 - `flex-wrap-reverse`
-- `place-*` (the flex parser claims it but has no handler)
+- `place-content-*`, `place-items-stretch`, `place-items-baseline` (unclaimed, so the debug build reports them as unknown; `place-self-*` and `place-items-start|center|end` are wired)
 - `flex-shrink-0` / `flex-grow-0` and numeric `shrink-N` / `grow-N` with N above 0 (only `shrink`, `shrink-0`, `flex-shrink`, `grow`, `grow-0` and `flex-grow` are wired)
 
 (`flex-wrap` is not in this list: it is aliased to `wrap` and resolves, printing a one-time `kDebugMode` hint that points at the canonical `wrap`.)
@@ -489,7 +505,7 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 **Spacing:**
 - `ps-N` / `pe-N` / `ms-N` / `me-N` (logical inline-start/end)
 - `-m-N` / `-mt-N` etc. (negative margins)
-- `p-[10%]` or any `%` for padding / margin
+- `m-[10%]` or any `%` for margin or gap (padding takes `%` on `WDiv` and `WText`)
 
 **Sizing:**
 - `w-auto` / `h-auto`
@@ -498,11 +514,9 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 
 **Position:**
 - `fixed` / `sticky` (parser recognises but no visual effect)
-- `top-[50%]` and any `%` for positioning
 
 **Border:**
 - `border-x` / `border-y` (axis shortcuts not wired; only `border-t` / `border-r` / `border-b` / `border-l` directional, plus bare `border` uniform). Set the two physical sides explicitly.
-- `border-dashed` / `border-dotted` (parser recognises, no visual)
 - `divide-x-N` / `divide-y-N` (use explicit spacing instead)
 
 **Effects:**
@@ -534,7 +548,7 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 - `motion-safe:` / `motion-reduce:`
 
 **Transforms:**
-- `scale-N` / `scale-x-*` / `scale-y-*`
+- `scale-x-*` / `scale-y-*` (the uniform `scale-N` exists)
 - `rotate-N` / `rotate-x-*` / `rotate-y-*`
 - `translate-x-*` / `translate-y-*`
 - `skew-x-*` / `skew-y-*`
@@ -549,7 +563,6 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 - `selection:` / `placeholder:` / `marker:` / `file:`
 - `motion-safe:` / `motion-reduce:` / `print:`
 - `focus-within:` / `focus-visible:`
-- `active:` as an automatic press state (applies only through `states: {'active'}`)
 
 **Container queries:** `@container`, `@sm:`, `@md:`, `@lg:`, `@max-md:`, named containers like `@sm/sidebar:`.
 
@@ -568,7 +581,6 @@ Everything above is dropped and, when no parser claims its family, named by the 
 - `transition` / `transition-all` / `transition-colors` / `transition-transform` / `transition-opacity` / `transition-shadow` / `transition-none`
 - `antialiased` / `subpixel-antialiased` (font smoothing has no Flutter equivalent)
 - `sr-only` / `not-sr-only` (use `Semantics` / `ExcludeSemantics` instead)
-- `normal-nums`, `ordinal`, `slashed-zero`, `lining-nums`, `oldstyle-nums`, `proportional-nums`, `tabular-nums`, `diagonal-fractions`, `stacked-fractions` (font-variant-numeric)
 - `inline` / `inline-flex` / `inline-block` (inline display has no layout meaning in Flutter; `WBadge` emits `inline-flex` in its default className)
 
 One family is silent for the opposite reason: `object-cover`, `object-contain`, `object-fill`, `object-none`, and `object-scale-down` (fit), plus `object-center`, `object-top`, `object-bottom`, `object-left`, `object-right`, `object-left-top`, `object-left-bottom`, `object-right-top`, and `object-right-bottom` (position), never reach `WindStyle`, but `WImage` reads them straight off the className, so they do change rendering (`object-cover` and `object-center` are the defaults). Write them on `WImage` and nowhere else, unprefixed: a `md:object-top` is not applied.
