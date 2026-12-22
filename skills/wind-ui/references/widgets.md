@@ -140,6 +140,27 @@ Behaviour:
 - No animation or opacity at the text level; wrap in `WDiv` for those.
 - Text transformation (`uppercase` / `lowercase` / `capitalize`) applied at core level before rendering.
 
+#### `WText.rich` and `WSpan`
+
+One paragraph whose parts carry their own className. `WText.rich(List<WSpan> spans, {...})` takes the named parameters above; `const WSpan(String text, {String? className})` is a value, not a widget: no nesting, no tap.
+
+```dart
+WText.rich(
+  [
+    WSpan('Stir for '),
+    WSpan('6 minutes', className: 'text-orange-600 dark:text-orange-400 whitespace-nowrap'),
+    WSpan(' over low heat.'),
+  ],
+  className: 'text-lg text-gray-800 dark:text-gray-100',
+)
+```
+
+- A span merges only what its className sets over the paragraph: colour, size, weight, style, family, decoration, tracking, leading, numeric variants, case transform (`normal-case` turns the paragraph's off) and a solid `bg-*`. Its `text-*` wins over the paragraph's `foregroundColor`.
+- Box classes on a span (padding, margin, size, flex, alignment, `truncate`, `line-clamp-N`) are ignored; put them on the `WText`, where they cover the whole paragraph.
+- `whitespace-nowrap` keeps a span on one line; write the space to its neighbours in the neighbouring spans. A span longer than the line still breaks, inside a word.
+- `hidden` (with any prefix) drops the span, from the semantics too. `hover:` needs an anchor around the text, as on any `WText`.
+- `data` is the text of all spans joined. `semanticsLabel` replaces the whole paragraph.
+
 ### `WIcon`
 
 Material icon. Use `_outlined` variants by convention.
@@ -506,6 +527,7 @@ const WSelect({
 Behaviour:
 - `OverlayPortal` + `CompositedTransformFollower` for positioning.
 - Auto-flips upward when space below trigger < `maxMenuHeight` and triggerY > spaceBelow.
+- "Window" in the placement rules of `WSelect` and `WPopover` means the `Overlay` the menu opens in, so a nested `Overlay` or navigator bounds it. A scaling ancestor does not move the menu.
 - Multi-select keeps menu open after each selection; default chips use `bg-primary-100 rounded px-2 py-0.5`.
 - Search: async `onSearch` runs filtering remotely; without it, local `contains`-based filter.
 - Pagination: scroll listener triggers `onLoadMore` at 50 px from bottom when `hasMore: true`.
@@ -944,7 +966,7 @@ const WPopover({
   Offset offset = const Offset(0, 4),    // trigger-to-popover gap
   double maxHeight = 400,                // content scrolls past it; also capped to the room on its side while autoFlip
   double? width,                         // fixed overlay width (WSelect parity); overrides w-* token
-  double? maxWidth,                      // upper bound; falls back to max-w-* token then screen width
+  double? maxWidth,                      // upper bound; falls back to max-w-* token then the Overlay width (MediaQuery width with autoFlip off)
   bool disabled = false,
   bool closeOnContentTap = false,
   bool closeOnOutsideTap = true,         // false keeps the panel open on an outside tap
@@ -994,13 +1016,14 @@ const WTooltip({
   PopoverAlignment alignment = PopoverAlignment.bottomCenter,
   Offset offset = const Offset(0, 4),      // trigger-to-tooltip gap
   Duration hoverDelay = const Duration(milliseconds: 500),
+  bool excludeFromSemantics = false,       // the control carries the text itself
 })
 ```
 
 - Triggers: hover shows it after `hoverDelay`; keyboard focus shows it at once (only while Flutter's focus highlight mode is the keyboard one, so a touch focus does not); a touch long press shows it and it stays 1.5 s after release.
 - Hides on pointer exit, blur or Escape. A blur closes the tooltip that focus opened, only while it is still open and the pointer is not over it (in either order of hover and focus; it then ends with the pointer); `RawTooltip` has no per-instance hide, so it also closes any other tooltip open at that moment. Escape is consumed only while a tooltip is open, so it still reaches the app's own shortcuts otherwise.
 - Never takes focus and is not a Tab stop, even with a `focus:` class in `className`: the child keeps its own focus behaviour.
-- `message` becomes the child's semantics tooltip. An empty `message` renders the bare child: no overlay, no semantics tooltip.
+- `message` becomes the child's semantics tooltip. Around one `WAnchor`, `WButton` or a widget built on them (an enabled `WCheckbox` or `WSwitch`, a `WPopover` with a `WButton` trigger) it is on the node that carries the tap, so do not repeat it in `semanticLabel`. Around a row or list, a `WSelect`, a `WDatePicker`, a `WPopover` with a plain trigger or another library's tappable widget it is on a node around the child; when that control carries the text itself (a `Semantics` hint), pass `excludeFromSemantics: true`. An empty `message` renders the bare child: no overlay, no semantics tooltip.
 - Default `className` is `bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs px-2 py-1 rounded-md`; a given `className` replaces it entirely, so carry the `dark:` pairs yourself.
 - Position goes through the popover helpers: the box flips to the other side and stays on screen, like `WPopover` with `autoFlip`. The box is capped at the overlay height less an 8 px margin on each side, and a longer message scrolls inside it, in a non-primary scroll view. While it scrolls, a pointer press does not dismiss the tooltip, so a drag inside it keeps it open.
 - Needs an `Overlay` ancestor (any `MaterialApp` or `WidgetsApp` has one).
