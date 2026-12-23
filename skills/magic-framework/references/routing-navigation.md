@@ -9,6 +9,7 @@ Comprehensive guide to route registration, context-free navigation, middleware, 
 - [Route Groups](#route-groups)
 - [Resource Routes (ResourceController)](#resource-routes-resourcecontroller)
 - [Persistent Layouts (Shell Routes)](#persistent-layouts-shell-routes)
+- [Not-Found Page](#not-found-page)
 - [Route Transitions](#route-transitions)
 - [Stacking and the Back Button](#stacking-and-the-back-button)
 - [Bottom Sheet Routes](#bottom-sheet-routes)
@@ -234,6 +235,27 @@ MagicApplication(
 
 Passed straight to `MaterialApp.builder`: the builder runs inside `Theme`, localizations, `Directionality` and `MediaQuery`, `child` is the `Router` (which builds the root Navigator), and the layer's State survives every `to()`, push and `back()`. From the layer's own context `Navigator.of` and `Overlay.of` find nothing: navigate with `MagicRoute`, open dialogs with `Magic.dialog<T>()` (answer it with `Magic.closeDialog(result)`), and put an `Overlay` inside the layer around any `Tooltip`, `WPopover` or `WSelect`, which throw without one. `Magic.reload()` (and `Lang.setLocale()` without `reload: false`) remounts the layer with a new State. The loading and failure screens before init are not wrapped; null wraps nothing.
 
+## Not-Found Page
+
+```dart
+MagicRoute.group(
+  layoutId: 'app',
+  layout: (child) => AppLayout(child: child),
+  routes: () {
+    MagicRoute.notFound((path) => NotFoundView(path: path)).title('Page not found');
+  },
+);
+```
+
+- The handler gets the asked path (decoded, no query); `MagicRouter.instance.currentLocation` has the whole address.
+- Shown for `to()`, a platform link while the app runs and a cold start, under the address asked for. It has no address of its own; web reload, Back and Forward work as on any page.
+- `back()` returns to the page before, a platform link included; after a cold start pass `fallback:`.
+- Tried after every other route wherever it is registered, sharing the shell of its `layoutId`. The group's `prefix` does not apply; the last registration wins. A catch-all of the app's own (`/:path(.*)`) matches first.
+- `.title()`, `.middleware()`, `.transition()` and `.stacked()` apply. A redirect to another unmatched path opens the page there.
+- A miss is logged as a warning by path only. A middleware that throws in `redirectTarget` is logged and does not show the page. With no registration a miss is only logged and the page showing stays.
+- With one registered, a missed path loses its repeated and trailing slashes and is matched again (`/a//b` opens `/a/b`); `//gone/x` opens `/gone/x`.
+- `/items/%FF` (an escape that is not UTF-8) against `/items/:id` throws inside go_router's matching, with or without this page.
+
 ## Route Transitions
 
 Built-in transition animations via the `RouteTransition` enum:
@@ -323,7 +345,7 @@ MagicRoute.page('/stock/add', () => AddItemSheet())
 - A replacing arrival (initial location, platform route information such as a reload, go_router `go()`) builds `base` first, then pushes the sheet in the next frame. `MagicRoute.replace(overlay)` is not a cold entry (it can replace the only page).
 - `base` is the full path of a registered page route (group prefix included). Parameters are allowed and filled from the overlay location, so the overlay path must declare them all (`/locations/:id/count` over `/locations/:id`). Unknown base, overlay base, or a missing parameter throws a `StateError` when the router builds.
 - `canDismiss` is asked before every close (scrim, drag, system back, browser Back, `back()`, a `to()` that replaces the stack; a `to()` to a `stacked()` route pushes over the sheet and asks nothing); `false` turns scrim and drag off and keeps the sheet. A drag allowed before the guard turned slides back up. A refused browser Back keeps the sheet and its URL.
-- Web history (measured in Chrome only): a cold load on the sheet's URL leaves `[base, sheet]`, so Back #1 closes the sheet and Back #2 leaves, best effort until the user interacts (Chrome's real Back may skip a script-added entry; Playwright's `goBack` does not test that); a reload with the sheet open leaves `base` twice. Closing with `MagicRoute.back()`, the scrim or a drag steps the browser back; `Navigator.pop` adds an entry, so close a sheet with `MagicRoute.back()` and leave it with `MagicRoute.back(); MagicRoute.to(...)`. A panel's `PopScope(canPop: false)` keeps a scrim tap or Escape off the browser; a `DraggableScrollableSheet` closing at its min extent adds an entry. A `replace()` or query swap gives up the page's claim; a step back unanswered for 1 s is given up and the page stays.
+- Web history (measured in Chrome only): a cold load on the sheet's URL leaves `[base, sheet]`, so Back #1 closes the sheet and Back #2 leaves, best effort until the user interacts (Chrome's real Back may skip a script-added entry; Playwright's `goBack` does not test that); a reload with the sheet open leaves `base` twice. Closing with `MagicRoute.back()`, the scrim or a drag steps the browser back; `Navigator.pop` adds an entry, so close a sheet with `MagicRoute.back()` and leave it with `MagicRoute.back(); MagicRoute.to(...)`. A panel's `PopScope(canPop: false)` keeps a scrim tap or Escape off the browser; a `DraggableScrollableSheet` closing at its min extent adds an entry. A query swap gives up the page's claim (a `replace()` keeps it: it overwrites the entry); a step back unanswered for 1 s is given up and the page stays.
 - A guarded sheet has a go_router `onExit` on every platform: never `popUntil` over it (it does not terminate), and a navigation issued while it is on top runs one event later.
 - Frame only: a `ModalBottomSheetRoute` on the ROOT navigator, `backgroundColor: Colors.transparent`, `isScrollControlled: true`, no drag handle, no safe area, no `constraints` (M3 640dp cap). Same frame as `showModalBottomSheet(..., useRootNavigator: true)`, so a self-styled panel (`MSBottomSheet`) gets the same frame by URL or by hand. No captured themes: the sheet inherits app-level themes, not a layout's local `Theme`/`DefaultTextStyle`. Do not wrap the panel in a `Scaffold`.
 - Dialog instead of sheet: `MagicRoute.useOverlayPresentation((context) => ... ? MagicOverlayPresentation.dialog : MagicOverlayPresentation.sheet)`, installed once in a provider. Asked once per open with the root navigator's context (has `MediaQuery`); an open frame never swaps. No resolver = sheet. Magic has no breakpoint logic, the app decides. The dialog is a `DialogRoute` (root navigator, sheet's scrim colour, `useSafeArea: false`, no themes) that puts a transparent `Material` above the panel, so a bare `Text` or `WText` gets the theme text style as it does in the sheet and the scrim still takes taps: the panel draws its own dialog surface and size. URL, cold entry, `canDismiss` (scrim + Escape off while false) and browser-history steps are identical; no drag. `MagicRouter.reset()` clears the resolver.
@@ -345,6 +367,20 @@ MagicRoute.to('/search', query: {'q': 'flutter'});
 
 // Navigate to a named route
 MagicRoute.toNamed('users.show', params: {'id': '42'});
+
+// Open a page back() cannot leave for the screens before it (after a sign-out
+// or an account deletion); toNamed() takes it too. The router history is
+// emptied when the navigation is applied, a redirect on the way included; one
+// refused by a canDismiss guard, or that fails (no such route, a middleware
+// whose redirectTarget throws), keeps it. A middleware's handle() runs after
+// the page has opened, so the history is already empty when it blocks, throws
+// or navigates. With no Router mounted, only a missing route is known in
+// advance. Asking for the page already showing empties the history too.
+// Use an unstacked page: a stacked one is still pushed and back() pops to the
+// page beneath it.
+// Untouched: the intended URL, and the browser's own history on the web, so
+// guard the old pages with a middleware.
+MagicRoute.to('/signed-out', clearHistory: true);
 
 // Push onto stack (preserves history). Before the router has mounted, this
 // replaces instead: a cold-start deeplink has no stack to push onto, and
@@ -373,7 +409,8 @@ MagicRoute.back(fallback: '/home');
 MagicRoute.backTo('/files/movies');
 MagicRoute.backTo('/files/movies', fallback: '/files');
 
-// Replace current route (swaps last history entry, no stack growth)
+// Replace current route (swaps last history entry, no stack growth; on the
+// web it overwrites the browser's current entry)
 MagicRoute.replace('/home');
 ```
 
@@ -732,5 +769,5 @@ final title = MagicRoute.currentTitle; // without suffix
 - **Path Parameters:** Parameters are injected by position into the handler function. Ensure the function signature matches the number of parameters in the route.
 - **Named Routes:** Only use named navigation if the route was explicitly named with `.name()`.
 - **Replace vs. To:** `replace()` leaves history untouched - `back()` still returns to the route before the replaced one. Use for login redirects and splash screens where the replaced route should not appear in back navigation.
-- **back() across shells:** `MagicRoute.back()` works across shell (layout) routes. Magic tracks navigation history automatically via `to()` and `toNamed()` on an unstacked route; a stacked one records nothing, because the pushed page IS the record and `back()` prefers the native pop. Use `fallback:` for guaranteed behavior when history is empty: `MagicRoute.back(fallback: '/home')`.
+- **back() across shells:** `MagicRoute.back()` works across shell (layout) routes. Magic tracks navigation history automatically via `to()` and `toNamed()` on an unstacked route; a stacked one records nothing, because the pushed page IS the record and `back()` prefers the native pop. Use `fallback:` for guaranteed behavior when history is empty: `MagicRoute.back(fallback: '/home')`. On the web, leaving a page `to()` opened steps the browser back, so its Back does not reopen the page; the recorded page opens as a new entry instead when the entry before is not known (two navigations in one frame, the browser's own Back or Forward, a raw go_router `go`, an in-app pop) or the page has `canDismiss`.
 - **Intended URL Cleanup:** `pullIntendedUrl()` is a one-time read that clears the stored URL. Call it only once per login flow.

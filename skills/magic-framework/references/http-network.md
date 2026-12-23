@@ -163,12 +163,14 @@ Perform a PATCH request for a partial update.
 final response = await Http.patch('/profile', data: {'bio': 'Updated bio'});
 ```
 
-#### `delete(String url, {Map<String, String>? headers})`
+#### `delete(String url, {dynamic data, Map<String, dynamic>? query, Map<String, String>? headers})`
 
-Perform a DELETE request.
+Perform a DELETE request, with a body or query parameters when the route wants them.
 
 ```dart
 final response = await Http.delete('/notifications/123');
+
+final response = await Http.delete('/user', data: {'password': password});
 ```
 
 #### `upload(String url, {required Map<String, dynamic> data, required Map<String, dynamic> files, Map<String, String>? headers})`
@@ -205,7 +207,7 @@ final response = await Http.timeout(const Duration(seconds: 4))
 - Tried again: `MagicNetworkFailure.connection`, `MagicNetworkFailure.timeout`, 502, 503, 504. Final: every other status (500 and all 4xx included), `certificate`, `unknown`. The last answer is returned as it is.
 - The wait is `delay` (default 200 ms), doubled per attempt, plus up to half as jitter. A `Retry-After` in seconds replaces it up to 10; a longer one ends the retries.
 - Interceptors hear a retried request ONCE: one `onRequest`, then `onResponse` or `onError` with the final answer, all attempts under one request id and with the headers of that `onRequest`. A token another request refreshed during a wait is not picked up: that attempt ends in a 401 the caller reads.
-- `patch`, `timeout` and `retry` need a driver that implements `SendsRequests` (`send(MagicRequest, MagicRequestOptions)`) beside `NetworkDriver`; `DioNetworkDriver` and `FakeNetworkDriver` do. Any other driver gets an `UnsupportedError`. Never add a member to `NetworkDriver` itself: every class that implements it would stop compiling.
+- `patch`, `timeout`, `retry` and a `delete` with `data` or `query` need a driver that implements `SendsRequests` (`send(MagicRequest, MagicRequestOptions)`) beside `NetworkDriver`; `DioNetworkDriver` and `FakeNetworkDriver` do. Any other driver gets an `UnsupportedError`. Never add a member or a parameter to `NetworkDriver` itself: every class that implements it would stop compiling.
 
 ## MagicResponse API
 
@@ -255,7 +257,8 @@ Magic automatically parses Laravel's validation error format: `{"errors": {"fiel
 | `errors` | `Map<String, List<String>>` | Validation errors by field |
 | `errorsList` | `List<String>` | Flat list of all error messages |
 | `firstError` | `String?` | First error message or root `message` key |
-| `errorMessage` | `String?` | Top-level `message` field from response |
+| `errorMessage` | `String?` | Top-level `message` field from response, or the HTTP client's text without a JSON body. Raw, for a log |
+| `userMessage` | `String?` | What a screen may show: the app's `message` on a 4xx. `null` for a transport failure, any 5xx, a sentence Laravel wrote itself ("Unauthenticated.", "This action is unauthorized.", "Not Found", "No query results for model [...]", "Too Many Attempts."), a non-JSON body and a blank message, so write `userMessage ?? yourCopy` |
 
 ```dart
 final response = await Http.post('/register', data: formData);
@@ -266,7 +269,7 @@ if (response.isValidationError) {
     print('$field: ${messages.join(", ")}');
   });
 
-  // Or get first error for UI display
+  // Or get the first error, raw (on a screen: handleApiError, or userMessage ?? yourCopy)
   print(response.firstError); // "The email field is required."
 
   // Or flatten all errors
@@ -457,7 +460,7 @@ State transition table (both helpers):
 
 | Condition | State |
 |-----------|-------|
-| Response `failed` (>= 400, or status `0`) | `setError(response.errorMessage ?? trans('magic.load_failed'))`, English `'Failed to load'` while no catalogue has the key |
+| Response `failed` (>= 400, or status `0`) | `setError(response.userMessage ?? trans('magic.load_failed'))`, English `'Failed to load'` while no catalogue has the key |
 | Response body is not a JSON object (`Map`) | `fetchList`: `setEmpty()` / `fetchOne`: `setError('Invalid response format')` |
 | `fetchList`: `dataKey` value is not a `List`, is empty, or contains no valid `Map` elements | `setEmpty()` |
 | `fetchOne`: `dataKey` value is `null` | `setError('Resource not found')` |
@@ -531,7 +534,7 @@ MagicPaginator<Invoice>.fetcher(
 )
 ```
 
-`MagicPage` carries the rows plus either `nextCursor` (paged by token) or `hasMore` (paged by something the paginator never sees). The request carries `cursor` and `isFirst`; a source keeping its own page number must branch on `isFirst`, or a `refresh()` is indistinguishable from a `loadMore()` and renders whatever page it was up to as the whole list. A fetcher signals failure by throwing: an `Exception` becomes `error` with the rows kept and `hasMore` untouched, an `Error` propagates because it is the fetcher being wrong. `mode` reports `PaginationMode.fetcher`.
+`MagicPage` carries the rows plus either `nextCursor` (paged by token) or `hasMore` (paged by something the paginator never sees). The request carries `cursor` and `isFirst`; a source keeping its own page number must branch on `isFirst`, or a `refresh()` is indistinguishable from a `loadMore()` and renders whatever page it was up to as the whole list. A fetcher signals failure by throwing: an `Exception` becomes `error` with the rows kept and `hasMore` untouched, an `Error` propagates because it is the fetcher being wrong. `mode` reports `PaginationMode.fetcher`. A refused fetch throws `ActionRequestFailed(action, response)`: `error` shows its `message`, and `magic.load_failed` for any other exception, which stays on `exception` for a log.
 
 ### Mode is read, not configured
 

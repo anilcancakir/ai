@@ -39,13 +39,14 @@ Proxies calls to the default guard via the `AuthManager` singleton.
 | `Auth.hasToken()` | `Future<bool>` | Check if a stored token exists. |
 | `Auth.getToken()` | `Future<String?>` | Read the stored token. |
 | `Auth.refreshToken()` | `Future<bool>` | Manually refresh the token; returns success flag. |
+| `Auth.refreshUser<T extends Model>()` | `Future<T?>` | Read the user again from the backend after a server-side change; null when nothing was applied. Notifies once, dispatches `AuthRestored`. A 401 or 403 signs out. |
 | `Auth.registerModel<T>(Authenticatable Function(Map<String, dynamic>) factory)` | `void` | Alias for `manager.setUserFactory()`. |
 | `Auth.guard([String? name])` | `Guard` | Access a named guard; defaults to default guard. |
 | `Auth.manager` | `AuthManager` | Underlying manager for advanced configuration. |
 | `Auth.manager.setUserFactory(Authenticatable Function(Map<String, dynamic>) f)` | `void` | **Required** in `ServiceProvider.boot()` - auth won't work without it. |
 | `Auth.manager.extend(String name, Guard Function(Map) f)` | `void` | Register a custom authentication guard. |
 | `Auth.stateNotifier` | `ValueNotifier<int>` | **Getter.** Bumps on every login/logout/restore - use in layout widgets to rebuild reactively. |
-| `Auth.fake({Authenticatable? user})` | `FakeAuthManager` | **Testing.** Swap real `AuthManager` with `FakeAuthManager`. Pass `user` to pre-authenticate. Returns fake for assertions (`assertLoggedIn`, `assertLoggedOut`, `assertLoginAttempted`, `assertLoginCount`). |
+| `Auth.fake({Authenticatable? user})` | `FakeAuthManager` | **Testing.** Swap real `AuthManager` with `FakeAuthManager`. Pass `user` to pre-authenticate. Returns fake for assertions (`assertLoggedIn`, `assertLoggedOut`, `assertLoginAttempted`, `assertLoginCount`, `assertUserRefreshCount`). |
 | `Auth.unfake()` | `void` | **Testing.** Remove fake and restore real `AuthManager`. Call in `tearDown`. |
 
 ```dart
@@ -80,7 +81,8 @@ Resolves `Magic.make<CacheManager>('cache')`.
 
 | Signature | Return Type | Notes |
 |-----------|-------------|-------|
-| `Cache.put(String key, dynamic value, {Duration? ttl})` | `Future<void>` | Store item with optional expiration. |
+| `Cache.put(String key, dynamic value, {Duration? ttl})` | `Future<void>` | Store item; without `ttl` it expires after the configured `cache.ttl` (3600 seconds). |
+| `Cache.forever(String key, dynamic value)` | `Future<void>` | Store item with no expiry, until `forget` or `flush`. A custom driver needs the `StoresForever` contract, else `UnsupportedError`. |
 | `Cache.get(String key, {dynamic defaultValue})` | `dynamic` | Retrieve item; returns `defaultValue` if missing or expired. |
 | `Cache.has(String key)` | `bool` | Synchronous existence check. |
 | `Cache.forget(String key)` | `Future<void>` | Remove a single cache item. |
@@ -229,7 +231,7 @@ Resolves `Magic.make<NetworkDriver>('network')`.
 | `Http.post(String url, {dynamic data, Map<String, String>? headers})` | `Future<MagicResponse>` | POST with body. |
 | `Http.put(String url, {dynamic data, Map<String, String>? headers})` | `Future<MagicResponse>` | PUT with body. |
 | `Http.patch(String url, {dynamic data, Map<String, String>? headers})` | `Future<MagicResponse>` | PATCH with body. |
-| `Http.delete(String url, {Map<String, String>? headers})` | `Future<MagicResponse>` | DELETE. |
+| `Http.delete(String url, {dynamic data, Map<String, dynamic>? query, Map<String, String>? headers})` | `Future<MagicResponse>` | DELETE, with an optional body and query params. |
 | `Http.timeout(Duration duration)` | `PendingRequest` | Limit for one request; call a verb on it. |
 | `Http.retry(int times, {Duration? delay})` | `PendingRequest` | Total attempts of a `get`; any other verb after it throws a `StateError`. |
 | `Http.upload(String url, {required Map<String, dynamic> data, required Map<String, dynamic> files, Map<String, String>? headers})` | `Future<MagicResponse>` | Multipart file upload. |
@@ -424,11 +426,12 @@ The facade class is `MagicRoute`. Resolves `MagicRouter.instance`.
 | Signature | Return Type | Notes |
 |-----------|-------------|-------|
 | `MagicRoute.page(String path, Function handler)` | `RouteDefinition` | Register a page route; returns definition for fluent chaining. |
+| `MagicRoute.notFound(Widget Function(String path) handler)` | `RouteDefinition` | The page for a path no route matches, under the address asked for. Tried last; the last registration wins; a group gives it a layout and middleware (its `prefix` does not apply). Without one a miss is only logged; see `routing-navigation.md`. |
 | `MagicRoute.group({String? prefix, List middleware, String? as, Widget Function(Widget)? layout, String? layoutId, LayoutPageWrapper? wrapPage, Clip clipBehavior = Clip.hardEdge, bool transparentPages = false, required void Function() routes})` | `void` | Group routes with shared prefix/middleware; `wrapPage` wraps each shell page in its own route; `clipBehavior` is the shell navigator's clip; `transparentPages` draws the shell's pages over the layout with no opaque ground. |
 | `MagicRoute.layout({String? id, required Widget Function(Widget child) builder, LayoutPageWrapper? wrapPage, Clip clipBehavior = Clip.hardEdge, bool transparentPages = false, required List<RouteDefinition> routes})` | `void` | Persistent shell layout for nested routes. |
 | `MagicRoute.resource(String name, ResourceController controller, {List<String>? only, List<String>? except})` | `List<RouteDefinition>` | Auto-wire canonical GET routes (index/create/show/edit) to a `ResourceController` mixin. Each definition gets a `{slug}.{method}` name + title. Throws `ArgumentError` for unknown method names in `only`/`except`. |
-| `MagicRoute.to(String path, {Map<String, String>? query})` | `void` | Navigate to path - no BuildContext needed. |
-| `MagicRoute.toNamed(String name, {Map<String, String> params, Map<String, String> query})` | `void` | Navigate by named route. |
+| `MagicRoute.to(String path, {Map<String, String>? query, bool clearHistory = false})` | `void` | Navigate to path - no BuildContext needed. `clearHistory: true` empties the router history once the navigation is applied, so `back()` takes its `fallback` or does nothing; see `routing-navigation.md`. |
+| `MagicRoute.toNamed(String name, {Map<String, String> params, Map<String, String> query, bool clearHistory = false})` | `void` | Navigate by named route. |
 | `MagicRoute.push(String path)` | `void` | Push path onto the navigation stack. Before the `Router` widget has parsed a location (a cold-start deeplink) it replaces instead: there is no stack to push onto yet, and pushing leaves an empty location behind that `currentLocation`, `pathParameter` and `queryParameter` all read. `to()` on a `.stacked()` route answers the same way. Throws `StateError` when the router is not initialised. |
 | `MagicRoute.back({String? fallback})` | `void` | Pop the current route. Works across shell routes via history tracking. Uses `fallback` path when history is empty. |
 | `MagicRoute.backTo(String path, {String? fallback})` | `void` | Close every page above the nearest earlier page opened at `path`, in one move; that page and those under it keep their state (breadcrumbs). Query compared only when `path` has one. Each closing page's `canDismiss` exit guard is asked, top first, and one refusal closes nothing (a `PopScope` or `MagicForm.onWillPop` is not asked). Top already at `path`: no-op. Not in the stack: always `go()` to `fallback ?? path` (stack replaced, no history entry, history cut back to before that page's last visit). Web: one `history.go(-n)` when every closing page owns its entry, Forward reopens them one per press, and the guards are asked again on the browser's restore, so a guard that refuses then leaves the old page with the URL moved. Throws `StateError` when the router is not initialised. |

@@ -1,11 +1,11 @@
 ---
 name: magic-framework
 description: "Write idiomatic Flutter code on the magic framework: facades, models, controllers, views, routing, forms, auth and tests."
-version: 0.4.8
+version: 0.4.19
 when_to_use: "Use when code imports package:magic or touches Magic.init, a facade, a model, a controller, a provider or a make:* command."
 ---
 
-<!-- magic 1.11.1 | Skill v0.4.8 (2026-12-22). API surface verified against lib/src. -->
+<!-- magic 1.12.0 | Skill v0.4.19 (2026-12-23). API surface verified against lib/src. -->
 
 # Magic Framework
 
@@ -103,13 +103,13 @@ The assumptions a Laravel developer gets wrong most: the container autowires (it
 
 | Facade | Key | Surface you reach for (verified in `lib/src/facades/`) |
 |---|---|---|
-| `Auth` | `auth` | `login(data, user)`, `logout()`, `check()`, `guest` (getter), `user<T>()`, `id()`, `getToken()`, `refreshToken()`, `restore()`, `registerModel<T>(factory)`, `guard([name])`, `stateNotifier`, `manager`, `fake({user})` |
+| `Auth` | `auth` | `login(data, user)`, `logout()`, `check()`, `guest` (getter), `user<T>()`, `id()`, `getToken()`, `refreshToken()`, `refreshUser<T>()`, `restore()`, `registerModel<T>(factory)`, `guard([name])`, `stateNotifier`, `manager`, `fake({user})` |
 | `Http` | `network` | `get/post/put/patch/delete`, `upload`, RESTful `index/show/store/update/destroy`, `timeout(duration)` and `retry(times, {delay})` before a verb (retry is for `get`), `fake([stubs])`, `response([data, code])`, `failure(kind)`, `unfake()` |
 | `Config` | (manager) | `get<T>`, `getOrFail<T>`, `set`, `has`, `all`, `merge`, `prepend`, `push`, `forget`, `flush`, `repository` |
-| `Cache` | `cache` | `put(key, value, {ttl})`, `get`, `has`, `forget`, `flush`, `remember<T>(key, ttl, cb)`, `fake()` |
+| `Cache` | `cache` | `put(key, value, {ttl})`, `forever(key, value)`, `get`, `has`, `forget`, `flush`, `remember<T>(key, ttl, cb)`, `fake()` |
 | `Log` | `log` | `info/error/warning/debug/notice/critical/alert/emergency`, `log(level, msg)`, `channel(name)`, `fake()` |
 | `Event` | (dispatcher) | `dispatch(MagicEvent)`; `listen<T extends MagicEvent>(() => Listener())` (name `T`, register in `register()` not `boot()`); or `EventDispatcher.instance.register(Type, [() => Listener()])`; an event that implements `ReportsBreadcrumb` is recorded as a breadcrumb by `magic_sentry` |
-| `MagicRoute` | (router) | `page`, `group`, `layout`, `resource(name, ctrl, {only, except})`, `to`, `toNamed`, `push`, `back({fallback})`, `backTo(path, {fallback})`, `replace`, `setTitle`, `currentTitle`, `config` |
+| `MagicRoute` | (router) | `page`, `notFound((path) => ...)`, `group`, `layout`, `resource(name, ctrl, {only, except})`, `to(path, {query, clearHistory})`, `toNamed(name, {params, query, clearHistory})`, `push`, `back({fallback})`, `backTo(path, {fallback})`, `replace`, `setTitle`, `currentTitle`, `config` |
 | `Gate` | (manager) | `define`, `before`, `allows`, `denies`, `allowsAny(list)`, `allowsAll(list)`, `has`, `abilities`, `flush` |
 | `Session` | (store) | `flash(map)`, `flashErrors(map)`, `old(field, [fallback])`, `oldRaw`, `error(field)`, `errors(field)`, `hasError`, `hasFlash`, `tick()` |
 | `Lang` | (translator) | `get(key, [replace])`, `has`, `current`, `isLoaded`, `supportedLocales`, `setLocale(locale, {reload, remember})`, `forgetLocale`, `detectLocale`, `detectAndSetLocale`, `setSupportedLocales`, `addSource(package, loader)`, `addListener/removeListener`, `delegate` |
@@ -177,7 +177,7 @@ class UserController extends MagicController
 }
 ```
 
-`fetchList<E>(url, fromMap, {dataKey: 'data', query, headers})` and `fetchOne(...)` drive the `RxStatus` transitions. In the view, `controller.renderState((data) => ..., onLoading: ..., onError: (msg) => ..., onEmpty: ...)` renders per state. `MagicResponse` exposes `.data` (the payload, never `.body`), `.successful`, `.failed`, `.errors` (parses Laravel `{"errors": {field: [..]}}`), `.firstError` and `.dataAs<T>()`.
+`fetchList<E>(url, fromMap, {dataKey: 'data', query, headers})` and `fetchOne(...)` drive the `RxStatus` transitions. In the view, `controller.renderState((data) => ..., onLoading: ..., onError: (msg) => ..., onEmpty: ...)` renders per state. `MagicResponse` exposes `.data` (the payload, never `.body`), `.successful`, `.failed`, `.errors` (parses Laravel `{"errors": {field: [..]}}`), `.firstError` and `.dataAs<T>()`. On a screen show `.userMessage ?? yourCopy`: `.errorMessage` and `.firstError` are raw transport and framework text for a log.
 
 ### Views
 
@@ -323,6 +323,8 @@ SessionScope.attach();
 ```dart
 Number.currency(1234.5, code: 'TRY', locale: 'tr');   // '₺1.234,50'
 Str.upper('istanbul', locale: 'tr');                   // 'İSTANBUL', dotted-i aware
+Str.ucfirst('istanbul', locale: 'tr');                 // 'İstanbul', rest untouched
+Arr.join(['a', 'b', 'c'], ', ', ' and ');              // 'a, b and c'
 Cast.intOr(Arr.get(payload, 'meta.priority'), 0);      // Arr does no type check; compose with Cast
 ```
 
@@ -336,6 +338,7 @@ MagicRoute.page('/dashboard', () => const DashboardPage()).title('Dashboard').mi
 MagicRoute.resource('users', UserRoutes());                 // index, create, show, edit
 MagicRoute.resource('posts', PostRoutes(), only: ['index', 'show']);
 MagicRoute.page('/stock/add', () => AddItemSheet()).overlay(base: '/stock'); // URL-backed bottom sheet
+MagicRoute.notFound((path) => NotFoundView(path: path));    // a path no route matches
 ```
 
 `ResourceController` supplies `index()`, `create()`, `show(id)` and `edit(id)`; `resource()` wires `GET /name`, `/name/create`, `/name/:id` and `/name/:id/edit` with the names `{name}.{method}`. Middleware extends `MagicMiddleware` (`handle(next)`, call `next()` to allow) and is registered with `Kernel.register('name', () => Mw())` from a provider's `register()` or `boot()`, both of which run before the router pre-builds; an alias nothing registered throws a `StateError` out of `Magic.init` naming every offending route. Read path and query params with `Request.route('id')` and `Request.query('q')`. `Session.tick()` is not automatic: wire it once in `main()` after `Magic.init()` on a router-delegate listener gated to changes of the delegate's `currentConfiguration`, not `currentLocation`, which changes one notification late (`${CLAUDE_SKILL_DIR}/references/facades-api.md`).
@@ -364,7 +367,7 @@ void main() {
 
 `MagicTest.init()` builds no router, so the success branch of `store()` (`MagicRoute.to`) throws `Router not initialized` in a plain `test`: cover it in a widget test that pumps the app's router, or keep navigation out of the controller method under test.
 
-These facades fake without a mock library: `Http.fake` (`FakeNetworkDriver`: `assertSent/assertNotSent/assertSentCount/assertNothingSent`), `Auth.fake` (`assertLoggedIn/assertLoggedOut/assertLoginAttempted/assertLoginCount`), `Cache.fake` (`assertHas/assertMissing/assertPut`), `Vault.fake` (`assertWritten/assertDeleted/assertContains/assertMissing`) and `Log.fake` (`assertLogged/assertLoggedError/assertNothingLogged/assertLoggedCount`). A plugin's fakes ship with the plugin (`Echo.fake` in `package:magic_socket/testing.dart`): see its skill. A `useLocal` model test binds a `LocalModelStore` (an in-memory one by contract inheritance, or `magic_local_storage`'s). Every `setUp` must reset the container (`MagicTest.init()` does); skipping it leaks state and gives false passes. A widget test that needs a few real providers uses `MagicTest.bootProviders(providers)` (register all, then boot all, as `Magic.init` does) with `MagicTest.disposeBooted()` in `tearDown`. Patterns: `${CLAUDE_SKILL_DIR}/references/testing-patterns.md`.
+These facades fake without a mock library: `Http.fake` (`FakeNetworkDriver`: `assertSent/assertNotSent/assertSentCount/assertNothingSent`), `Auth.fake` (`assertLoggedIn/assertLoggedOut/assertLoginAttempted/assertLoginCount/assertUserRefreshCount`), `Cache.fake` (`assertHas/assertMissing/assertPut`), `Vault.fake` (`assertWritten/assertDeleted/assertContains/assertMissing`) and `Log.fake` (`assertLogged/assertLoggedError/assertNothingLogged/assertLoggedCount`). A plugin's fakes ship with the plugin (`Echo.fake` in `package:magic_socket/testing.dart`): see its skill. A `useLocal` model test binds a `LocalModelStore` (an in-memory one by contract inheritance, or `magic_local_storage`'s). Every `setUp` must reset the container (`MagicTest.init()` does); skipping it leaks state and gives false passes. A widget test that needs a few real providers uses `MagicTest.bootProviders(providers)` (register all, then boot all, as `Magic.init` does) with `MagicTest.disposeBooted()` in `tearDown`. Patterns: `${CLAUDE_SKILL_DIR}/references/testing-patterns.md`.
 
 ## 7. Mistakes to avoid
 
@@ -422,7 +425,7 @@ dart run magic:dowel make:resource Monitor            # a full CRUD vertical: mo
 
 Other generators: `make:middleware`, `make:provider`, `make:event`, `make:listener`, `make:enum` (`--wire` for a backend-mirroring enum), `make:lang` (`--from=<locale>` copies an existing catalogue's key tree), `make:repository`, `make:action` (`--kind=create|update|delete --model=<Model>`), `make:form` (`--resource=<Model>` for the full create and edit contract) and `make:test` (`--kind=controller|action|form|repository|request|view|unit`, which mirrors a generator's own output under `test/`). `make:controller`, `make:view`, `make:action`, `make:form`, `make:repository` and `make:request` also accept `--test` to chain `make:test` after a successful write. Generators accept `--force` and nested paths (`Admin/Dashboard`). `make:migration`, `make:seeder` and `make:factory` come from `magic_local_storage`, and `key:generate` from `magic_encryption`, each only after that plugin is installed.
 
-Design-first workflow: `make:component Avatar [--variants=intent,size] [--slots]` scaffolds an atomic component folder (`avatar.dart`, `avatar.recipe.dart`, `index.dart`) under `lib/ui/components/` plus its widget test; `avatar.preview.dart` and the chained `previews:refresh` appear only when the project already keeps a preview catalogue (`--preview` and `--no-preview` override). `previews:refresh [--path=lib]` regenerates `_previews.g.dart` from every `*.preview.dart` file. `design:sync [--input=DESIGN.md] [--output=lib/config/wind_theme.g.dart]` emits `designAliases` and `designColors` from a DESIGN.md front matter, plus `designBorderRadius`, `designFontFamilies` and `designTypographyAliases` when it has `rounded:` and `typography:`; `design:lint [--input=DESIGN.md]` validates it (a nonzero exit on error severity only), and `design:lint --dart [--allowlist=.design-token-allowlist]` instead scans `lib/**/*.dart` for `Color(0x...)`, `Color.fromARGB`, `Color.fromRGBO` and `Colors.*` outside comments, printing `path:line` per hit and exiting 1 on any; `design:lint --widgets [--paths=lib/ui,lib/resources/views]` flags native layout widgets (`Padding`, `SizedBox`, `Row`, `Stack`, `Positioned`, ...) in UI code, so the UI stays on Wind `className` strings and `W` widgets, unless the line carries `// wind: <reason>`.
+Design-first workflow: `make:component Avatar [--variants=intent,size] [--slots]` scaffolds an atomic component folder (`avatar.dart`, `avatar.recipe.dart`, `index.dart`) under `lib/ui/components/` plus its widget test; `avatar.preview.dart` and the chained `previews:refresh` appear only when the project already keeps a preview catalogue (`--preview` and `--no-preview` override). `previews:refresh [--path=lib]` regenerates `_previews.g.dart` from every `*.preview.dart` file. `design:sync [--input=DESIGN.md] [--output=lib/config/wind_theme.g.dart]` emits `designAliases` and `designColors` from a DESIGN.md front matter, plus `designBorderRadius`, `designFontFamilies` and `designTypographyAliases` when it has `rounded:` and `typography:`; `design:lint [--input=DESIGN.md]` validates it (a nonzero exit on error severity only), and `design:lint --dart [--allowlist=.design-token-allowlist]` instead scans `lib/**/*.dart` for `Color(0x...)`, `Color.fromARGB`, `Color.fromRGBO` and `Colors.*` outside comments, printing `path:line` per hit and exiting 1 on any; `design:lint --widgets [--paths=lib/ui,lib/resources/views]` flags native layout widgets (`Padding`, `SizedBox`, `Row`, `Stack`, `Positioned`, `Flex`, `Wrap`, ...) in UI code, so the UI stays on Wind `className` strings and `W` widgets, unless the line carries `// wind: <reason>`.
 
 Every command and flag: `${CLAUDE_SKILL_DIR}/references/cli-commands.md`.
 

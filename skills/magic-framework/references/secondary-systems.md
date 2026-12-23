@@ -42,17 +42,20 @@ Locale-aware casing. `String.toUpperCase()`/`toLowerCase()` get Turkish/Azerbaij
 | Method | Description |
 |:-------|:------------|
 | `Str.upper(value, {locale})` / `Str.lower(value, {locale})` | Dotted-i aware casing. `İ` maps to a plain `i` in EVERY locale (not only tr/az) to avoid the web's combining-dot lowercase. |
+| `Str.ucfirst(value, {locale})` | Uppercases the first user-perceived character as `Str.upper` does, rest untouched (Laravel's `Str::ucfirst`). A digit, emoji or space first leaves the text as it is; `ß` follows the platform (kept natively, `SS` on the web). |
 | `Str.initials(value, {limit, capitalize, locale})` | First letter of each whitespace-separated word; `limit` keeps only the first N words. |
 | `Str.unwrap(value, before, [after])` | Strips `before` from the start and `after` (default `before`) from the end, each checked/stripped independently (Laravel's `Str::unwrap`); a prefix-only match (`'"x'`) still loses the leading quote. |
 | `Str.ascii(value)` | Folds Latin-1 Supplement, Latin Extended-A, the Romanian comma-below letters, `ẞ`, and U+212B to their plain ASCII base, for a search key. A Latin letter outside that coverage (Vietnamese, ...) and every other script pass through untouched; combining marks (U+0300-U+036F) are always dropped. Diverging from Laravel's `Str::ascii`, which transliterates every script it has a table for. |
 | `Str.squish(value)` | Trims and collapses every run of whitespace to one space (Laravel's `Str::squish`), over Dart's `\s` class plus two Hangul filler code points. |
+| `Str.uuid()` | Random version 4 UUID, for the idempotency key of a write that may be resent: make it once and send the same one again. Tests fix it with `Str.createUuidsUsing(() => 'fixed')` and `Str.createUuidsNormally()`. |
 
 ### Arr
 
-Dot-path access into a nested `Map<String, dynamic>`, mirroring Laravel's `Arr::get`/`has`/`set`/`dot`. Carries no typed accessors; compose with `Cast`.
+Dot-path access into a nested `Map<String, dynamic>` and a list join, mirroring Laravel's `Arr::get`/`has`/`set`/`dot`/`join`. Carries no typed accessors; compose with `Cast`.
 
 | Method | Description |
 |:-------|:------------|
+| `Arr.join(items, [glue, finalGlue])` | `glue` defaults to `', '` and `finalGlue` to `glue`: `a, b and c`. Glues are used as given; an `Iterable` is walked once. |
 | `Arr.get(map, path, [fallback])` | An exact key wins over walking the path; a numeric segment indexes into a `List`. |
 | `Arr.has(map, path)` | True even for a reachable `null` leaf. |
 | `Arr.set(map, path, value)` | Creates intermediate maps for a missing or non-map segment. |
@@ -103,7 +106,8 @@ The Cache system provides a unified key-value caching API with TTL (time-to-live
 
 | Method | Parameters | Return Type | Description |
 |:-------|:-----------|:------------|:------------|
-| `put(key, value, {ttl})` | `String key`, `dynamic value`, `Duration? ttl` | `Future<void>` | Store an item in the cache with optional expiration. |
+| `put(key, value, {ttl})` | `String key`, `dynamic value`, `Duration? ttl` | `Future<void>` | Store an item; without `ttl` it expires after `cache.ttl` (3600 seconds). |
+| `forever(key, value)` | `String key`, `dynamic value` | `Future<void>` | Store an item with no expiry, until `forget` or `flush` (a dismissed tip, a one-time flag). |
 | `get(key, {defaultValue})` | `String key`, `dynamic defaultValue` | `dynamic` | Retrieve an item from the cache or return the default value. |
 | `has(key)` | `String key` | `bool` | Check if an item exists and is not expired. |
 | `forget(key)` | `String key` | `Future<void>` | Remove a specific item from the cache. |
