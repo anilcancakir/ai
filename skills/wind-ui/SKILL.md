@@ -1,11 +1,11 @@
 ---
 name: wind-ui
 description: "Style Flutter UI with wind_kit: Tailwind-syntax className, W-widgets, dark: pairs, stacked prefixes, WindRecipe and WDynamic."
-version: 2.52.0
+version: 2.55.1
 when_to_use: "Use when writing, editing or auditing Flutter UI in an app that uses wind_kit: a className, W-widget, theme or overflow."
 ---
 
-<!-- wind_kit 1.20.x | Skill v2.52.0 (2026-12-22) -->
+<!-- wind_kit 1.21.x | Skill v2.55.1 (2026-12-23) -->
 
 # Wind UI
 
@@ -75,11 +75,11 @@ These hold for every line of Wind code. Apply each as a hard constraint, not a s
 
 11. **An `onTap` on `WAnchor` is reachable by keyboard and remote, and the styling wrapper inside another anchor is not a stop.** `onTap` runs on `ActivateIntent`, which covers `Enter`, `Space`, the gamepad A button and `select` (the D-pad centre on Android TV, the click on the Apple TV remote). An anchor that carries a gesture is always a traversal stop. A gestureless one is a stop too when you give it a `focusNode` or `autofocus`, or when no anchor encloses it and `trackFocus` is on (the default; `WDiv` turns it off when its className has no `focus:` class). The gestureless `WAnchor` that `WDiv` wraps itself in for `hover:` / `focus:` inside another anchor, with no `focusNode` or `autofocus`, is not a stop: it inherits the nearest anchor's primary focus, press and `disabled` instead of claiming a second stop, so `WAnchor(onTap:) > WDiv('focus:ring-2')` is one control the user tabs to once and the ring lands on the thing they activate. An anchor with only `onLongPress` binds no activation key. Do not add `Focus` or `Shortcuts` wrappers: to drive focus from code pass `focusNode` (yours, never disposed by the anchor) or `autofocus`; the detail is in `${CLAUDE_SKILL_DIR}/references/widgets.md`. On a TV build set `WindThemeData(television: true, remoteNavigation: true, focusScale: 1.05)`: `television` turns the `tv:` prefix on (`p-4 tv:p-10`, `tv:focus:ring-4`), text fields hand the remote's arrows to traversal and Back leaves a field, and a focused `WDiv` with a `focus:` class lifts (`WButton` and `WInput` do not; `references/theme.md` §2). Wrap each area (the menu, every card row) in `WFocusRegion` so the remote returns to the control it left and the focused card scrolls fully into view, instead of hand-building focus restore and reveal.
 
-## 2. The 30 public widgets (+ WindRecipe) at a glance
+## 2. The 31 public widgets (+ WindRecipe) at a glance
 
-`wind_kit` v1 ships 30 public widgets plus the `WindRecipe` / `WindSlotRecipe` variant-composition primitives, all imported from the single barrel `package:wind_kit/wind_kit.dart`. No sub-barrels exist; do not write `import 'package:wind_kit/widgets.dart'`.
+`wind_kit` v1 ships 31 public widgets plus the `WindRecipe` / `WindSlotRecipe` variant-composition primitives, all imported from the single barrel `package:wind_kit/wind_kit.dart`. No sub-barrels exist; do not write `import 'package:wind_kit/widgets.dart'`.
 
-The headline 28 (table below) are the ones an agent reaches for daily. Two more cover narrow surfaces and live outside the table: `WKeyboardActions` (iOS keyboard toolbar overlay for `Done` / `Next` actions on a focused `TextField`) and `WindAnimationWrapper` (the internal stateful wrapper that drives looping `animate-*` tokens; consumers normally do not instantiate it directly).
+The headline 28 (table below) are the ones an agent reaches for daily. Three more cover narrow surfaces and live outside the table: `WFocusUncounted` (a control a `WFocusRegion` can reach but leaves out of its remembered index, for a promoted card or a notice that comes and goes), `WKeyboardActions` (iOS keyboard toolbar overlay for `Done` / `Next` actions on a focused `TextField`) and `WindAnimationWrapper` (the internal stateful wrapper that drives looping `animate-*` tokens; consumers normally do not instantiate it directly).
 
 | Widget | Category | Required parameters | One-line purpose |
 |:---|:---|:---|:---|
@@ -178,15 +178,15 @@ Inline this catalogue as your default reach-for set. For the full per-parser reg
 
 **Layout**: `flex` `flex-row` `flex-col` `flex-row-reverse` `flex-col-reverse` `wrap` `grid` `grid-cols-N` `block` `hidden`. `justify-start` `-center` `-end` `-between` `-around` `-evenly`. `items-start` `-center` `-end` `-baseline` `-stretch`. `axis-min` `axis-max` (Wind-only, sets `MainAxisSize`). On a `grid`, `items-stretch` opts into equal-height rows (cells match the tallest per row); the default grid sizes each cell to its own content. A grid child spans with `col-span-N` or `col-span-full` (breakpoint prefixes such as `md:col-span-2` work; the span is read from the direct child only, so a child with a `className` (`WDiv`, `WText`, `WButton`) or a `style: WindStyle(gridColSpan: n)` spans, while a `WAnchor` or a plain `Text` keeps one column even when a descendant carries `col-span-*`: wrap it in a `WDiv`; a `hover:` or `focus:` span on the child's own anchor is unsupported; an `overflow-x-auto` grid ignores spans; no `row-span-*`).
 
-**Flex child**: `flex-1` `flex-auto` `flex-none` `flex-N` (numeric). `shrink-0` `grow` `grow-0`; `flex-initial` and `flex-auto` both parse to a loose `Flexible`, but only `flex-auto` claims a grow share in a row (`flex-initial` never grows). `flex-shrink-0` and `flex-grow-0` are not wired and drop silently: write `shrink-0` / `grow-0`. `self-start` / `-end` / `-center` / `-stretch` / `-auto` (align-self shorthand; `align-self-*` long form also works) place the child on the parent's cross axis, vertically in a row and horizontally in a column; `-stretch` fills a bounded cross axis, `-auto` defers to `items-*`. `order-0` through `order-12`, `order-first` / `order-last` / `order-none`, arbitrary `order-[-5]`.
+**Flex child**: `flex-1` `flex-auto` `flex-none` `flex-N` (numeric). `flex-loose-N` is the loose form of `flex-N` (up to N shares, less when the content is smaller); `shrink-[N]` is not wired, because its number means the reverse. `shrink-0` `grow` `grow-0`; `flex-initial` and `flex-auto` both parse to a loose `Flexible`, but only `flex-auto` claims a grow share in a row (`flex-initial` never grows). `flex-shrink-0` and `flex-grow-0` are not wired and drop silently: write `shrink-0` / `grow-0`. `self-start` / `-end` / `-center` / `-stretch` / `-auto` (align-self shorthand; `align-self-*` long form also works) place the child on the parent's cross axis, vertically in a row and horizontally in a column; `-stretch` fills a bounded cross axis, `-auto` defers to `items-*`. `order-0` through `order-12`, `order-first` / `order-last` / `order-none`, arbitrary `order-[-5]`.
 
 **Spacing**: `p-N` `px-N` `py-N` `pt-N` `pr-N` `pb-N` `pl-N` (no `ps-`/`pe-`). `m-N` and axes (no negative margin, no `ms-`/`me-`, `mx-auto` for horizontal centring). `gap-N` `gap-x-N` `gap-y-N`; `space-x-N` / `space-y-N` parse to the same gap as `gap-x-N` / `gap-y-N`. Arbitrary `p-[18px]`, `gap-[3.5]`; padding also takes `%` on `WDiv` and `WText` (`p-[3.55%]`, every side a share of the containing width, a `flex-1` item's own share; `WButton` and `WInput` ignore it), never margin or gap. Default unit: 4 px per step. `p-4` = 16 px. `p-px` and `w-px` are silent no-ops.
 
 **Sizing**: `w-N` `h-N` (theme scale). `w-1/2` `w-1/3` `w-2/3` `w-1/4` `w-3/4` `w-full` `w-screen`. `h-full` `h-screen`. `size-N` sets both width and height (`size-2`, `size-full`, `size-1/2`, `size-[20px]`); works on a childless `WDiv` (status dot). Arbitrary `w-[300px]` `h-[50%]` (among sizing tokens `%` works only on `w-`, `h-` and `size-`; `min-*` / `max-*` arbitrary values take px only). `min-w-0` `min-w-full` `min-h-screen` (`min-w-full` is the viewport width and `min-h-full` the viewport height, not the parent's). `max-w-xs` through `max-w-7xl`, `max-w-prose`, `max-w-full`. No `w-auto` / `h-auto` (silently skipped).
 
-**Position**: `relative` `absolute`. `top-N` `right-N` `bottom-N` `left-N` `inset-N` `inset-x-N` `inset-y-N`, negative `-top-N` `-inset-N`, arbitrary `top-[24px]` and `left-[50%]` (`top`/`bottom` of the `relative` box's height, `left`/`right` of its width). `fixed` / `sticky` are recognised by the parser but produce no visual effect.
+**Position**: `relative` `absolute`. `top-N` `right-N` `bottom-N` `left-N` `inset-N` `inset-x-N` `inset-y-N`, negative `-top-N` `-inset-N`, arbitrary `top-[24px]` and `left-[50%]` (`top`/`bottom` of the `relative` box's height, `left`/`right` of its width). In a `relative` box an `absolute` child is painted over the in-flow ones; mark an in-flow child `relative` to paint it in list order (copy over a scrim that still sizes the box), or order either kind with `z-*`. `fixed` / `sticky` are recognised by the parser but produce no visual effect.
 
-**Colours** (every line needs a `dark:` peer, except a colour that reads the same in both modes, see Core Law 2): `bg-{family}-{shade}` `bg-[#hex]` `bg-transparent` `bg-white` `bg-black`. Arbitrary hex takes 3, 4, 6 or 8 digits and alpha leads in the 4- and 8-digit forms (Flutter packs `AARRGGBB` where CSS writes `RRGGBBAA`): 50%-alpha red is `bg-[#80ff0000]`. Opacity modifier `/N` (0-100): `bg-red-500/50`. Same shape for `text-*` `border-*` `ring-*` `fill-*` `stroke-*` and the text-decoration colour `decoration-red-500/50`, and a bare shade defaults to 500 there: `bg-red` = `bg-red-500`. `shadow-*` needs the shade and a size preset: `shadow-lg shadow-primary-500` tints the preset; `shadow-red`, `shadow-primary` and a colour without a preset paint nothing, an opaque colour keeps the preset's alpha, and a translucent one (`/N` below 100, or `#AARRGGBB`) carries its own alpha to every layer. Gradients: `bg-gradient-to-{t|tr|r|br|b|bl|l|tl}` + `from-{c}-{shade}` `via-{c}-{shade}` `to-{c}-{shade}`.
+**Colours** (every line needs a `dark:` peer, except a colour that reads the same in both modes, see Core Law 2): `bg-{family}-{shade}` `bg-[#hex]` `bg-transparent` `bg-white` `bg-black`. Arbitrary hex takes 3, 4, 6 or 8 digits and alpha leads in the 4- and 8-digit forms (Flutter packs `AARRGGBB` where CSS writes `RRGGBBAA`): 50%-alpha red is `bg-[#80ff0000]`. Opacity modifier `/N` (0-100): `bg-red-500/50`. Same shape for `text-*` `border-*` `ring-*` `fill-*` `stroke-*` and the text-decoration colour `decoration-red-500/50`, and a bare shade defaults to 500 there: `bg-red` = `bg-red-500`. `shadow-*` needs the shade and a size preset: `shadow-lg shadow-primary-500` tints the preset; `shadow-red`, `shadow-primary` and a colour without a preset paint nothing, an opaque colour keeps the preset's alpha, and a translucent one (`/N` below 100, or `#AARRGGBB`) carries its own alpha to every layer. Gradients: `bg-gradient-to-{t|tr|r|br|b|bl|l|tl}` + `from-{c}-{shade}` `via-{c}-{shade}` `to-{c}-{shade}`, each placed with `from-10%` `via-[62.5%]` `to-90%`; also `bg-linear-[105deg]`, `bg-radial`, `bg-radial-[at_50%_30%]`.
 
 **Borders**: `border` `border-N` `border-t` `border-r` `border-b` `border-l` (there is no `border-x` or `border-y`: name the two sides). `border-solid` `border-dashed` `border-dotted` `border-none` (dashed and dotted take the width, colour and `rounded-*` classes; a dashed add tile or drop zone needs no `CustomPaint`). `rounded` `rounded-{sm|md|lg|xl|2xl|3xl|full|none}`, directional `rounded-t-lg` `rounded-tl-xl`, arbitrary `rounded-[6px]` / `rounded-[4.5]` / `rounded-t-[6px]` (pixels only: `%`, `rem` and negatives drop silently).
 
@@ -420,6 +420,8 @@ Compact catalogue of consistent footguns. Each entry: what's wrong, why, the cor
 | A sub-barrel import such as `package:wind_kit/widgets.dart` | Only the main barrel exists | `import 'package:wind_kit/wind_kit.dart'` |
 | `group-hover:` / `peer-focus:` / `@container` / `@apply` / `!important` / `divide-*` / `filter` / `backdrop-blur` / `place-content-*` / `place-items-stretch` / `ps-*` / `pe-*` / `ms-*` / `me-*` / `-m-N` / `w-auto` | Not implemented in Wind | see `tailwind-divergence.md` for substitutes |
 | `className: 'absolute top-0'` without `relative` ancestor | `Stack` requires sibling `relative` to anchor | wrap parent in `relative` |
+| `absolute` close button listed before a `relative` component | list order: the component covers it and takes its tap | list the overlay last or give it `z-10` |
+| Popover trigger shown only on hover | an unpainted trigger hides its menu | keep it visible while `isOpen` |
 | `WText` with `truncate` inside Row without bounded width | Overflow | wrap in `WDiv(className: 'flex-1')` |
 | Putting `dark:` peers at the bottom of a long className | Hard to audit; missing pairs slip through | group beside the light variant on the same line |
 | Adding a `Focus` or `Shortcuts` wrapper to make a `WAnchor` keyboard-reachable | Already wired (Core Law §11); `onTap` answers `ActivateIntent` | pass `onTap` and let `Enter` / `Space` / D-pad `select` reach it |
@@ -434,7 +436,7 @@ This skill is written for Flutter apps that already depend on `wind_kit`, so thi
 ```yaml
 # pubspec.yaml
 dependencies:
-  wind_kit: ^1.20.0
+  wind_kit: ^1.21.0
   material_ui: ^1.11.0
 ```
 
