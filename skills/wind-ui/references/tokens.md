@@ -34,7 +34,7 @@ The parsers run first-match-wins. Order within className matters: last class wit
 className + activeBreakpoint + theme + platform + sorted(activeStates).join(',')
 ```
 
-A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry. The key stands for every value of the theme, so a runtime theme change needs no call. Cache hit-rate is near-100% in production; the cache survives hot reload. Cleared via `WindParser.clearCache()` (required in a test's `setUp()`).
+A className with a screen-reading class (the `-screen` sizes, `min-w-full`, `min-h-full`) also keys on the screen size and keeps only the latest size's entry, and a large system text size is the active state `large-text`, read only for a className that names the prefix. The key stands for every value of the theme, so a runtime theme change needs no call. Cache hit-rate is near-100% in production; the cache survives hot reload. Cleared via `WindParser.clearCache()` (required in a test's `setUp()`).
 
 Resolution:
 - Each token is matched against parsers in registration order; the first parser whose `canParse()` returns `true` claims it.
@@ -256,6 +256,15 @@ Opacity:
 | `opacity-{0\|5\|10\|20\|25\|30\|40\|50\|60\|70\|75\|80\|90\|95\|100}` | Preset percentages (`opacity-50` = 50%); 15, 35, 45 and 55 are not steps and drop silently |
 | `opacity-[0.5]` / `opacity-[0.75]` | Arbitrary decimal (clamped to 0-1) |
 
+Grayscale (`WDiv` and every widget that hands it its className, such as `WCard` and `WBadge`; `WButton`, `WImage`, `WSvg`; not `WText`, `WIcon` or `WInput`; set it once, a `WDiv` with it around such a widget filters twice):
+
+| Token | Effect |
+|:---|:---|
+| `grayscale` / `grayscale-0` | Grey / its own colours |
+| `grayscale-[0.5]` | Arbitrary amount from 0 to 1; anything else (`grayscale-[50%]`, `grayscale-[2]`) drops, never clamps |
+
+One filter around the box, border, ring, shadow and children; `opacity-*` and `scale-*` apply to the result; `WSvg` tints first. A native view the platform composites itself (every `UiKitView`, Android hybrid composition) keeps its colours; one drawn into a Flutter texture (`AndroidView` by default, most video players) is filtered. Works behind any prefix, and a prefix that switches it (`dark:` and breakpoints included) keeps the child's `State`. Animates with `duration-*`. Each filtered element costs an offscreen buffer per frame: in a long list put one on the group, not one per item, or use grey colours.
+
 Scale (`WDiv` and `WButton` only; paint only, the layout size and a button's tap area stay):
 
 | Token | Effect |
@@ -371,7 +380,7 @@ Transition:
 
 **Note**: bare `transition` / `transition-all` / `transition-colors` / `transition-opacity` / `transition-transform` tokens are documented but not wired in the parser regex. Pair `duration-N` + `ease-*` to enable transitions on `opacity`, `color`, and `decoration` changes. Wind widgets internally consume `transitionDuration` for `AnimatedOpacity` and similar.
 
-**Reduced motion** is automatic (Android's animator setting, iOS Reduce Motion): `duration-*` applies size, padding, colour and `scale-*` at once and keeps only the opacity fade (Flutter cuts it to a twentieth under Android's setting); `animate-ping` and `animate-bounce` stand still, `animate-spin` and `animate-pulse` keep running.
+**Reduced motion** is automatic (Android's animator setting, iOS Reduce Motion): `duration-*` applies size, padding, colour and `scale-*` at once and keeps only the `opacity-*` and `grayscale` fades (Flutter cuts it to a twentieth under Android's setting); `animate-ping` and `animate-bounce` stand still, `animate-spin` and `animate-pulse` keep running.
 
 Animation (all infinite loops):
 
@@ -434,7 +443,7 @@ Custom breakpoints via `WindThemeData.screens`: `{'tablet': 900}` enables `table
 
 **Dark mode:** `dark:` activates when `WindThemeData.brightness == Brightness.dark`.
 
-**Platform:** `ios:` `android:` `macos:` `windows:` `linux:` `web:` (specific platform). `mobile:` (true on iOS or Android). **Form factor:** `tv:` (true when `WindThemeData.television` is set by the app, or when a widget passes a `tv` state). A theme `screens` entry named `tv` is a breakpoint: with `television` off `tv:` reads as that breakpoint, with it on `tv:` applies at every width and the breakpoint is ignored. The breakpoint also outranks a `tv` state: with `television` off, `states: {'tv'}` does not turn `tv:` on below that width.
+**Platform:** `ios:` `android:` `macos:` `windows:` `linux:` `web:` (specific platform). `mobile:` (true on iOS or Android). **Form factor:** `tv:` (true when `WindThemeData.television` is set by the app, or when a widget passes a `tv` state). A theme `screens` entry named `tv` is a breakpoint: with `television` off `tv:` reads as that breakpoint, with it on `tv:` applies at every width and the breakpoint is ignored. The breakpoint also outranks a `tv` state: with `television` off, `states: {'tv'}` does not turn `tv:` on below that width. **Text size:** `large-text:` (true when the system text size grows 14 px text by `WindThemeData.largeTextScale`, default 1.3, or more, or when a widget passes a `large-text` state). A theme `screens` entry named `large-text` stays a breakpoint and outranks both.
 
 **State (built-in):** `hover:` `focus:` `disabled:`, resolved from the anchor and the widget's own `disabled` prop. **State (widget-supplied):** `loading:` (`WButton`), `checked:` (`WCheckbox`, `WSwitch`) and `error:` (`WForm*`) arrive through the widget's `states`, not the context.
 
@@ -534,7 +543,7 @@ If a token from Tailwind v3 / v4 muscle memory does not seem to do anything, it 
 - `divide-x-N` / `divide-y-N` (use explicit spacing instead)
 
 **Effects:**
-- `filter` / `blur-*` / `brightness-*` / `contrast-*` / `grayscale-*` / `hue-rotate-*` / `invert-*` / `saturate-*` / `sepia-*` / `drop-shadow-*` / `backdrop-blur-*` / `backdrop-*`
+- `filter` / `blur-*` / `brightness-*` / `contrast-*` / `hue-rotate-*` / `invert-*` / `saturate-*` / `sepia-*` / `drop-shadow-*` / `backdrop-blur-*` / `backdrop-*` / `grayscale-N` steps (`grayscale-[0.5]` exists)
 - `mix-blend-*` / `bg-blend-*`
 
 **Interactivity:**
