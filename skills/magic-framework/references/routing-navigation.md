@@ -114,6 +114,7 @@ MagicRoute.group(
 | `as` | `String?` | Named prefix (e.g., 'admin.') for route names |
 | `layout` | `Widget Function(Widget)` | Persistent shell layout for grouped routes |
 | `layoutId` | `String?` | Groups sharing a `layoutId` share one `ShellRoute`; without one, or with a different one, the group is a separate shell |
+| `branches` | `List<String>` | The tabs of the layout, each the path of its first page, in tab order; every tab keeps its pages and scroll offset; needs `layout:`; declare it on one group of a `layoutId` |
 | `wrapPage` | `Widget Function(Widget page, GoRouterState state)?` | Wraps each page of the layout inside its own route with that page's state; merged groups share the first one declared; overlays are not wrapped |
 | `clipBehavior` | `Clip` | How the shell's navigator clips its pages, default `Clip.hardEdge` (go_router's); `Clip.none` lets a page paint past a layout sized to its content, such as a focus ring on a card's edge; merged groups take the first group's clip |
 | `transparentPages` | `bool` | Draw the layout's pages over it with a transparent `Material` instead of the opaque page ground, for a layout that paints a backdrop; default `false`; merged groups are see-through when any group asks; an animated push inside shows the outgoing page through until it ends; needs `layout:` |
@@ -203,6 +204,30 @@ Every group with a `layout:` compiles to its own go_router `ShellRoute`. Groups 
 
 The layout builder knows only the top page, and during an animated push or pop two pages are on screen. Chrome that differs per page (an offset under a bar only some pages run under) goes in `wrapPage: (page, state) => ...`, which wraps each page inside its own route with its own `GoRouterState`; deciding it in the layout moves the page underneath mid-transition.
 
+### Tabs That Keep Their Place
+
+```dart
+MagicRoute.group(
+  layoutId: 'app',
+  layout: (child) => AppLayout(child: child),
+  branches: ['/', '/orders', '/settings'], // first page of each tab, in tab order
+  routes: () { /* pages */ },
+);
+
+// In AppLayout.build:
+final MagicShell shell = MagicShell.of(context);
+BottomNavigationBar(currentIndex: shell.branch, onTap: shell.open, items: items);
+```
+
+- A page, a plugin's under the same `layoutId` included, belongs to the branch with the longest path its own starts with, by whole segments; one no branch claims goes to `'/'`, or to the first branch, but a `.stacked()` one opens with `to()` in the open tab, so `back()` returns there. A branch is the full path of its first page (the group's `prefix` included); one that is not a parameterless, non-overlay page of the shell throws a `StateError` at router build.
+- `shell.open(i)` returns to where the tab was left; on the open tab it closes the pages above the first page. `MagicRoute.to('/orders')` always opens the first page, so a tab bar uses `open`. A `.stacked()` page of another tab opens over the place that tab was left at; `push()` stays in the open tab.
+- Kept pages do not remount: `initState` and `RefetchesOnMount` load once, so refresh from a listener. A `NavigatorObserver` hears nothing when a kept tab returns; listen to `MagicRouter.instance.routerConfig.routerDelegate`.
+- `mounted` does not mean visible, and `MagicRoute.back()` closes the page on screen, whoever calls it. After an `await`, go back only when `MagicRouter.instance.currentPath` is still what it was before; never close a hidden page with `Navigator.of(context).pop()`.
+- Push with `MagicRoute`, never go_router's `context.push()`: over a page or sheet that covers the shell the raw push fails with a duplicate page key.
+- All branches are dropped when `SessionScope.identity()` changes (sign-out, another account). On reopening, by the browser's Back too, `redirectTarget` of every kept page is asked before it shows, and after a redirect the tab opens on its first page the next time; `handle()` of the top page runs again while it shows, so a guard that must answer first belongs in `redirectTarget`.
+- Android back closes pages of the open tab and leaves the app on its first page. On the web each opened tab is a browser entry.
+- A page of a branch opened from an overlay closes the overlay first (`canDismiss` is asked).
+
 ### Via Direct Layout Registration
 
 ```dart
@@ -254,7 +279,8 @@ MagicRoute.group(
 - `.title()`, `.middleware()`, `.transition()` and `.stacked()` apply. A redirect to another unmatched path opens the page there.
 - A miss is logged as a warning by path only. A middleware that throws in `redirectTarget` is logged and does not show the page. With no registration a miss is only logged and the page showing stays.
 - With one registered, a missed path loses its repeated and trailing slashes and is matched again (`/a//b` opens `/a/b`); `//gone/x` opens `/gone/x`.
-- `/items/%FF` (an escape that is not UTF-8) against `/items/:id` throws inside go_router's matching, with or without this page.
+- `/items/%FF` (an escape that is not UTF-8) matches no route, `/items/:id` included: it is a miss as any other, with or without this page. In a query it is read as text (`?q=%FF` is `%FF`) and the page opens. A half-written escape is a literal percent sign (`/items/a%2` opens the item).
+- A guard compares `uri.path` or `location`, never `uri.pathSegments`, which throws on such a path (the guard is then logged and asked once more, with the path as `/items/%25FF`).
 
 ## Route Transitions
 
@@ -413,6 +439,18 @@ MagicRoute.backTo('/files/movies', fallback: '/files');
 // web it overwrites the browser's current entry)
 MagicRoute.replace('/home');
 ```
+
+Before `Magic.init()` has built the router, every navigation method throws a `StateError`. Code that can run during boot (an `AuthLogout` listener: `Auth.restore()` may end the session there) chooses:
+
+```dart
+if (MagicRoute.isBuilt) {
+  MagicRoute.to('/session-ended', clearHistory: true);
+} else {
+  MagicRouter.instance.setInitialLocation('/session-ended');
+}
+```
+
+The location set before the build goes through the same middleware. On Android and the web a cold-start deep link (on the web, the browser's address) wins over it unless the platform reports exactly `/`, with no host, query or fragment (Android passes the full URL), while a `to()` issued after the build wins over the link. On iOS with Flutter's own deep linking the link arrives after the first frame and replaces either choice once the router is mounted (`MagicApplication` holds one that arrives during its loading screen). Where one page must be shown, enforce it with a middleware. `isBuilt` is false again after `MagicRouter.reset()`.
 
 ## Path & Query Parameters
 
