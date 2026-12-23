@@ -69,7 +69,7 @@ if (Auth.check()) {
 
 **Restoration process:**
 1. Load token from Vault (secure storage)
-2. Load user from local cache (instant UI)
+2. Load user from local cache (instant UI); it holds the user's `toMap()` with an enum as its name (one with its own `toJson()` in that form, which `EnumCast` cannot read back). A user that cannot be cached leaves no other user behind, while an older copy of the same one stays
 3. Fetch fresh user from API endpoint in background (syncs data)
 
 If API sync fails, the cached user remains authenticated. A sign-in or sign-out that lands while it is in the air wins over a late 401 or 200 about the restored token; a token refresh does not count as one, so a 200 under the refreshed token is still applied, and a 401 or 403 about a replaced token is re-checked once under the current one.
@@ -322,6 +322,8 @@ The `AuthInterceptor` automatically handles token refresh on 401:
 A 401 on a request that carried no auth header, or a token other than the one the guard holds now, does none of this. A call dispatched before a sign-in completed goes out anonymous and its refusal lands after the session exists, so reading it as a rejection logs out a session the server never saw. Only a credential the server was actually shown can end one.
 
 A request refused on an older token while the guard holds a newer one keeps the session but is handed back refused, never replayed: a rotation and a different account signing in look the same from the interceptor, so the caller re-issues if its request still stands. A guard that does not extend `BaseGuard` is judged on whether the `auth.token.header` header was present at all, so a cookie-based or differently headered guard stays signed in on a 401 and must end its own session.
+
+The driver notes the credential as a request is made, so a session that starts right after the call does not change it. A request made without one takes the token held when it is sent, and an app interceptor registered before the auth one can still sign in or rotate the token. A rotation through `storeToken()` starts a new session: a request made just before it keeps the old token and gets no retry on the 401.
 
 Manual refresh:
 
