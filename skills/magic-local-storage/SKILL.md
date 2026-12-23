@@ -1,7 +1,7 @@
 ---
 name: magic-local-storage
 description: "Store data locally in a Magic app with SQLite: DB, Schema, migrations, seeders, factories, useLocal models and SyncFeed."
-version: 1.0.2
+version: 1.1.0
 when_to_use: "Use when code imports package:magic_local_storage or touches DB, Schema, Migrator, Seeding, Factory, SyncFeed or a useLocal model."
 ---
 
@@ -47,6 +47,8 @@ Requires Dart >=3.13, Flutter >=3.47 and `magic` ^1.3.0. The installer adds `Dat
 5. `insert` or `update` on a table that does not exist throws a `StateError` naming it, so `save()` on a local-only model answers `false` until its migration ran.
 6. `insertAll` is one insert per record and not atomic; wrap it in `DB.transaction`.
 7. `DB.transaction` owns its transaction. A `DB.commit()` or `DB.rollback()` inside it makes the call throw. For manual control use `beginTransaction`, `commit` and `rollback` throughout and do not mix the two.
+8. Overlapping `DB.transaction` calls queue, and `DB.table` and model writes from outside wait for the open one. The synchronous `DB.statement`, `DB.insert`, `DB.update`, `DB.delete` and `Schema` cannot wait and land in it, so use `DB.table` where work can overlap. A `DB.transaction` inside another throws a `StateError`: write directly there.
+9. Every write of the app waits for the open callback. Keep requests out of it, await everything it starts, and never await in it a write that was started outside it; the two wait for each other. `.timeout()` on the call cancels nothing, so do not retry after it.
 
 ## Seeding rules
 
