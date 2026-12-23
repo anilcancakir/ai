@@ -137,6 +137,7 @@ const WText(
 Behaviour:
 - Renders `Text(data)` or `SelectableText(data)` based on `selectable`.
 - Honours typography tokens, colour, alignment, transforms, decoration, padding, margin, flex-sizing.
+- Width: `w-N`, `max-w-*`, and `w-full` / `w-1/2` as a share of a bounded parent, so `w-full text-center` centres in an `items-start` column. A fixed width beside a fraction wins. An unbounded parent (raw `Row`, horizontal scroll) leaves the content width, with no error. In a `flex flex-row`, `w-full` takes the free space but `w-1/2` and `md:w-full` do nothing (in a `justify-between` or `overflow-hidden` row `w-1/2` is half of the text's equal share): use `basis-1/2`, `flex-1`, `md:flex-1`. `h-full` and height fractions do nothing.
 - No animation or opacity at the text level; wrap in `WDiv` for those.
 - Text transformation (`uppercase` / `lowercase` / `capitalize`) applied at core level before rendering.
 
@@ -417,14 +418,14 @@ const WInput({
   int? maxLines,
   int minLines = 1,
   List<TextInputFormatter>? inputFormatters,
-  String decimalSeparator = '.',     // the one decimal mark of InputType.number
+  String? decimalSeparator,          // the one decimal mark of InputType.number; '.' when null
   Widget? prefix,                    // left inset follows the content padding, 8 px gap to the text
   Widget? suffix,                    // 8 px gap to the text, right inset follows the content padding
   String? semanticLabel,
 })
 ```
 
-Assertions: pass `value` (controlled) or `controller` (external), never both, and `decimalSeparator` is one character. With `type: InputType.number` and no `inputFormatters`, the default signed-decimal filter also rejects a digit, `+` or `-` as the separator, and the build asserts. The content padding is 12 px horizontal and 8 px vertical unless the className sets `p-*`. `text-left` / `text-center` / `text-right` / `text-start` / `text-end` align the typed text and the placeholder; without one the field reads from its start edge.
+Assertions: pass `value` (controlled) or `controller` (external), never both, and a stated `decimalSeparator` is one character. With `type: InputType.number` and no `inputFormatters`, the default signed-decimal filter also rejects a digit, `+` or `-` as the separator, and the build asserts. The content padding is 12 px horizontal and 8 px vertical unless the className sets `p-*`. `text-left` / `text-center` / `text-right` / `text-start` / `text-end` align the typed text and the placeholder; without one the field reads from its start edge.
 
 There is no `obscureText`, `keyboardType` or `maxLength`: `type: InputType.password` obscures, `type` picks the keyboard, and a length limit is a `LengthLimitingTextInputFormatter` in `inputFormatters`.
 
@@ -432,7 +433,7 @@ Keyboard config from `type`:
 - `text` → `TextInputType.text`
 - `password` → `TextInputType.visiblePassword`, `obscureText: true`
 - `email` → `TextInputType.emailAddress`
-- `number` → `TextInputType.numberWithOptions(decimal: true, signed: true)`; `decimalSeparator` is the one decimal mark it accepts
+- `number` → `TextInputType.numberWithOptions(decimal: true, signed: true)`; `decimalSeparator` is the one decimal mark the text holds. When it is stated, `.` included, a `.` or `,` typed one at a time becomes it and a longer insert with the other mark is refused; with `null` the field holds a `.` and drops a typed `,`
 - `multiline` → `TextInputType.multiline`, allows newlines via Enter
 
 State injection: `focus` (auto when focused) + `disabled` (auto when `!enabled`) + custom states from `states`.
@@ -664,7 +665,7 @@ WFormInput({                         // not const
   int? maxLines,
   int minLines = 1,
   List<TextInputFormatter>? inputFormatters,
-  String decimalSeparator = '.',
+  String? decimalSeparator,
   Widget? prefix,
   Widget? suffix,
 })
