@@ -1,7 +1,7 @@
 ---
 name: magic-starter
 description: "Build with magic_starter: opt-in Magic screens for sign-in, settings, teams, billing and support, plus the view registry."
-version: 1.15.0
+version: 2.0.0
 when_to_use: "Use when code imports package:magic_starter or touches MagicStarter, a starter view key, an MS component or a starter:* command."
 ---
 
@@ -20,7 +20,7 @@ dart run magic:dowel starter:install --features=registration,teams,notifications
 dart run magic:dowel starter:doctor
 ```
 
-Requires Dart >=3.13, Flutter >=3.47 and `magic` ^1.10.0, in an app already scaffolded with `dart run magic:dowel magic:install`. `plugin:install` registers `MagicStarterDowelProvider` and injects `MagicStarterServiceProvider` into `lib/config/app.dart`; pass `--no-bootstrap`, because the chained `starter:install` always gets `--non-interactive`, writes every feature `false`, and a later `starter:install --features=...` finds the config that exists by then, leaves it alone and exits 1 naming the features it would have changed (recover with `starter:configure`, a hand edit, or `--force`). Run `starter:install` yourself: without `--features` it asks one question per feature, every answer defaulting to no; with it, an unlisted key is written `false`. It writes `lib/config/magic_starter.dart`, the middleware, `User` (and `Team`), a dashboard, `lib/routes/app.dart`, the `MagicStarter.bootstrap(...)` call in `AppServiceProvider`, the `auth` and `guest` aliases in `lib/app/kernel.dart`, the route registrations and the English strings in `assets/lang/en.json`. The package has no executable: every command is `dart run magic:dowel starter:<command>`. Import only `package:magic_starter/magic_starter.dart` (or `package:magic_starter/cli.dart` from a pure Dart dispatcher).
+Requires Dart >=3.13, Flutter >=3.47 and `magic` ^1.12.0, in an app already scaffolded with `dart run magic:dowel magic:install`. `plugin:install` registers `MagicStarterDowelProvider` and injects `MagicStarterServiceProvider` into `lib/config/app.dart`; pass `--no-bootstrap`, because the chained `starter:install` always gets `--non-interactive`, writes every feature `false`, and a later `starter:install --features=...` finds the config that exists by then, leaves it alone and exits 1 naming the features it would have changed (recover with `starter:configure`, a hand edit, or `--force`). Run `starter:install` yourself: without `--features` it asks one question per feature, every answer defaulting to no; with it, an unlisted key is written `false`. It writes `lib/config/magic_starter.dart`, the middleware, `User` (and `Team`), a dashboard, `lib/routes/app.dart`, the `MagicStarter.bootstrap(...)` call in `AppServiceProvider`, the `auth` and `guest` aliases in `lib/app/kernel.dart`, the route registrations and the English strings in `assets/lang/en.json`. The package has no executable: every command is `dart run magic:dowel starter:<command>`. Import only `package:magic_starter/magic_starter.dart` (or `package:magic_starter/cli.dart` from a pure Dart dispatcher).
 
 ## Boot rules
 
@@ -52,7 +52,7 @@ Requires Dart >=3.13, Flutter >=3.47 and `magic` ^1.10.0, in an app already scaf
 
 ## View registry rules
 
-1. Override with `MagicStarter.view.register(key, builder)`, `registerLayout('layout.app' | 'layout.guest', builder)` or `registerModal('modal.confirm' | 'modal.password_confirm' | 'modal.two_factor', builder)`, from any provider's `boot()`. Defaults register only when a key is free, so provider order does not matter.
+1. Override with `MagicStarter.view.register(key, builder)`, `registerLayout('layout.app' | 'layout.guest', builder)` or `registerModal('modal.confirm' | 'modal.password_confirm' | 'modal.two_factor', builder)`, from any provider's `boot()`. Defaults register only when a key is free, so provider order does not matter. `app_update.banner` and `app_update.required` hand over data: register them with `MagicStarter.view.registerFor<MagicStarterUpdateOffer>(key, (offer) => ...)` and `registerFor<MagicStarterRequiredUpdate>(key, (required) => ...)`. Behind the required-update view no in-app route opens (account deletion, support and sign out included), and a host's own global redirect returns `null` when `MagicStarterConfig.isRequiredUpdateRoute(location)`.
 2. The settings surface is `settings.hub` plus drill-down keys: `profile.profile`, `settings.appearance`, `settings.security.password` (always), `settings.language`, `settings.timezone`, `settings.newsletter`, `settings.changelog`, `settings.security.two_factor`, `settings.security.sessions`, `settings.security.connected_accounts` (behind their toggles). `profile.settings` is not a registered default key.
 3. `notifications.list` and `notifications.preferences` live on `magic_notifications`' `Notify.view`. Registering them on `MagicStarter.view` mounts nothing.
 4. A slot adds a widget inside a shipped view: `MagicStarter.view.slot(viewKey, slotName, builder)`, registered before the view builds. Only the names a view reads work (`header` and `footer` on the auth views, the hub, `profile.profile` and the team views; `formFooter` on login and register; `afterSection:members` on `teams.settings`); any other name is inert.
@@ -76,7 +76,13 @@ Sub-themes, the button and field arithmetic and the modal presentation: `referen
 1. Every shipped sign-in (password, social, two-factor challenge, OTP, guest, handoff, device code) concludes in one internal step that reads a two-factor answer at the top level or under `data`, shows a cancelled deletion, logs in and lands on the intended URL. Drive a sign-in through the controllers (`doLogin`, `doSocialSignIn`, `doTwoFactorChallenge`, ...) rather than calling `Auth.login` with a token yourself, or those steps are skipped.
 2. Gated profile calls take `proof:` (`Map<String, String>`): `doEnableTwoFactor`, `doDisableTwoFactor`, `getRecoveryCodes`, `doRegenerateRecoveryCodes`, `doRevokeSession`, `doRevokeOtherSessions`, `doDeleteAccount`, `doSetPassword`. A password account gives `{'password': ...}`, a password-less one `{'code': ...}` or `{'confirmation_token': ...}`, a guest `{}`. Get it with `confirmIdentity(context)` or run the action inside `confirmAndRun(context, controller, action: ...)`.
 3. Read a refusal by its `code`, never its message (`step_up_required`, `password_already_set`, `last_login_method`, `owns_shared_teams`, ...).
-4. `doDeleteAccount(proof:)` schedules the deletion by default (a sign-in within the grace period cancels it); `immediately: true` skips the grace period. Either way the user is signed out without the before-logout hooks.
+4. `doDeleteAccount(proof:)` schedules the deletion by default (a sign-in within the grace period cancels it); `immediately: true` skips the grace period. Either way the user is signed out without the before-logout hooks, and once the server accepted it answers `true` even if that sign-out throws.
+    - `routes.account_deleted` (your own page, registered by you, reachable signed out, never behind `auth`) replaces the toast and the login route: the query carries `scheduled_at`, `immediate=true` and `message` when the server sent them. There is no purge date; the grace period is the server's setting. Show `message` as plain text only (anybody can craft the URL). Unstacked, no back control, a button to the login route: the router history still holds the ended session's screens.
+    - `routes.deletion_cancelled` (your own page, never behind `guest`) replaces the toast and home when a sign-in cancelled a scheduled deletion; the intended URL is left in place, so the page's continue button reads `MagicRouter.instance.pullIntendedUrl()` and falls back to home.
+    - `routes.account_deletion` (your own page, registered by you behind `auth`) is what every shipped deletion entry opens instead of the dialogs. On that page call `confirmAndDeleteAccount(context, controller)` or `doDeleteAccount`, never `openAccountDeletion`, which navigates to the page itself; any other screen that offers the deletion calls `openAccountDeletion`.
+    - A page that calls `doDeleteAccount(proof:)` itself shows `controller.rxStatus.message` after a `false` and, when `controller.refusalAction` is set, offers it as a button (`label`, `run()`).
+    - The three route keys take a plain path with no query of its own.
+    - `account.allow_immediate_deletion: false` (default `true`) drops the "delete now" choice: straight to the proof, no `immediately` on the request, copy from `magic_starter.profile.delete_account.scheduled_description` (add it to your own language files). Interface only: the server refuses `immediately` only when its own `account_deletion.allow_immediate` is off (in a `magic-starter-laravel` release that has it). Set both together: with only the server's off, a person picks "delete now" and is refused after proving who they are.
 5. Call `MagicStarterAuthController.instance.doSocialSignIn(provider)` straight from the tap, with no `await` before it, or a web popup is blocked.
 6. A controller of yours that caches one user's or one team's data implements magic's `SessionScoped`; the provider declares the session identity as user plus team, and the host calls `SessionScope.attach()` last in its own provider.
 
@@ -224,7 +230,7 @@ void themeStarter(WindThemeData windTheme) {
 }
 ```
 
-Run a gated action with step-up proof from a view of your own:
+Run a gated action with step-up proof from a view of your own. A refusal the page does not draw is announced (a toast, or a dialog when it is long); `drawnFields` names the fields the page draws, and without it every field error counts as drawn:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -239,6 +245,7 @@ Future<void> deleteAccount(BuildContext context) async {
     context,
     controller,
     variant: ConfirmDialogVariant.danger,
+    drawnFields: const <String>{}, // this page draws no field
     action: (proof) => controller.doDeleteAccount(proof: proof),
   );
 }
