@@ -350,6 +350,8 @@ Leave `defaultStacked` off on web: `go()` already gives a working browser Back. 
 
 `back()` still prefers the native pop (after the web step back above), so the history fallback keeps covering unstacked routes. A second `back()` before the browser answers a step back does nothing, and a `to()`/`push()`/`replace()` issued meanwhile waits for it.
 
+`back()` goes by the stack about to be shown, not by the screen: in the same frame it takes back the last `to()`/`push()` before that page builds, with no browser entry, and a navigation still waiting (a `canDismiss` page on top, a step back the browser has not answered) never runs. A dialog, sheet or menu that is not a route is closed first, on the web too. A `Magic.loading()` overlay goes together with the page, and `Magic.closeLoading()` after it does nothing; `Magic.closeDialog()` after it would close a page.
+
 On the web the browser's Back and Forward, and a `back()`/`backTo()` that steps the browser back, ask the `redirectTarget` of every page they bring back before one shows. A guard that throws keeps the page on screen, and `back()` can be called again. On a phone `back()` asks the page at the base only, and `backTo()` to a page in the stack, a swipe or `Navigator.pop` asks nothing.
 
 `toNamed()` resolves the name to a location and hands it to `to()`, so a stacked route pushes whichever verb reaches it. The page type is `MagicPlatformPage`, exported for a type check and never constructed by hand.
@@ -793,7 +795,7 @@ MagicTitle(
 )
 ```
 
-Sets override on mount, updates on rebuild, clears its own on dispose (never another `MagicTitle`'s). As a page with its own `MagicTitle` stacked over another closes, the title beneath comes back. One on a keyed `Page` of a nested `Navigator` does not replace the routed page's own; one on a pushed route or a `Page` without a key does.
+Sets override on mount, updates on rebuild, clears its own on dispose (never another `MagicTitle`'s). The page on top decides the title: a stacked page without a `MagicTitle` shows its `.title()` or the app's, and the title beneath comes back as it closes.
 
 ### Imperative API
 
@@ -802,11 +804,14 @@ MagicRoute.setTitle('Custom Title');
 final title = MagicRoute.currentTitle; // without suffix
 ```
 
+`setTitle()` names the page on top as it is called and goes with that page: call it from the page itself (`initState` works, except on a page a layout with `branches:` can cover: use a `MagicTitle` there), not beside the `to()` that opens it: before it, and after it when the navigation waits (a `canDismiss` page on top, a `back()` the browser has not answered), it names the page being left.
+
 ### Resolution Priority
 
-1. `MagicTitle` / `MagicRoute.setTitle()`: override
-2. `RouteDefinition.title()`: route-level
-3. `MagicApplication.title`: fallback
+1. `MagicTitle` / `MagicRoute.setTitle()` on the page on top: override, the one set last
+2. `MagicTitle` around its layout (with `branches:`, only in the branches open when it was set)
+3. `RouteDefinition.title()` of that page: route-level
+4. `MagicApplication.title`: fallback
 
 ### TitleManager (Internal)
 
