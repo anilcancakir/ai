@@ -165,6 +165,13 @@
             "files": [
                 "SKILL.md"
             ]
+        },
+        {
+            "name": "magic-speech",
+            "description": "Dictate into a text field and wait for a wake phrase with on-device speech to text on Android, iOS and macOS through the Speech facade, and fake it in tests.",
+            "files": [
+                "SKILL.md"
+            ]
         }
     ]
 }
