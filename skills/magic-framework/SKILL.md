@@ -1,11 +1,11 @@
 ---
 name: magic-framework
 description: "Write idiomatic Flutter code on the magic framework: facades, models, controllers, views, routing, forms, auth and tests."
-version: 0.4.36
+version: 0.4.54
 when_to_use: "Use when code imports package:magic or touches Magic.init, a facade, a model, a controller, a provider or a make:* command."
 ---
 
-<!-- magic 1.16.1 | Skill v0.4.36 (2026-12-24). API surface verified against lib/src. -->
+<!-- magic 1.17.0 | Skill v0.4.54 (2026-12-24). API surface verified against lib/src. -->
 
 # Magic Framework
 
@@ -69,7 +69,7 @@ void main() async {
 
 Lifecycle (`lib/src/foundation/magic.dart`): `Env.load()`, then `configFactories` evaluate, then `MagicApp.init` (config merge), then the web URL strategy when `routing.url_strategy == 'path'`, then core bindings, then providers `register()` (sync), then `await boot()` (async), then the router pre-builds, then ready.
 
-Use `configFactories` (not `configs`) whenever a config value reads `Env.get()`: `configs` is evaluated before Env is loaded. `MagicApplication` accepts `title`, `titleSuffix`, `windTheme`, `themeMode`, `locale`, `localizationsDelegates`, `onThemeChanged`, `onInit`, `initialRoute` and `builder`, which wraps the router like `MaterialApp.builder` so a layer above every page (a floating player) survives each navigation. `initialRoute` yields to a `setInitialLocation()` made before the router is built, a navigation issued since `Magic.init()` and a platform deep link.
+Use `configFactories` (not `configs`) whenever a config value reads `Env.get()`: `configs` is evaluated before Env is loaded. `MagicApplication` accepts `title`, `titleSuffix`, `windTheme`, `themeMode`, `locale`, `localizationsDelegates`, `onThemeChanged`, `onInit`, `initialRoute`, `bootBuilder` and `builder`, which wraps the router like `MaterialApp.builder` so a layer above every page (a floating player) survives each navigation. `bootBuilder` draws the boot screen under a `WindTheme` from `windTheme` (without it: the theme's empty page ground); it runs before `onInit`, outside the router, and before the saved theme is known, in the app's locale and direction but without `Lang.delegate` or the app's delegates. `initialRoute` yields to a `setInitialLocation()` made before the router is built, a navigation issued since `Magic.init()` and a platform deep link.
 
 ## 3. Mental model: Laravel to magic, and where it diverges
 
@@ -103,8 +103,8 @@ The assumptions a Laravel developer gets wrong most: the container autowires (it
 
 | Facade | Key | Surface you reach for (verified in `lib/src/facades/`) |
 |---|---|---|
-| `Auth` | `auth` | `login(data, user)`, `logout()`, `check()`, `guest` (getter), `user<T>()`, `id()`, `getToken()`, `refreshToken()`, `refreshUser<T>()`, `restore()`, `registerModel<T>(factory)`, `guard([name])`, `stateNotifier`, `manager`, `fake({user})` |
-| `Http` | `network` | `get/post/put/patch/delete`, `upload`, RESTful `index/show/store/update/destroy`, `timeout(duration)` and `retry(times, {delay})` before a verb (retry is for `get`), `fake([stubs])`, `response([data, code])`, `failure(kind)`, `unfake()` |
+| `Auth` | `auth` | `login(data, user)`, `logout()`, `check()`, `guest` (getter), `user<T>()`, `id()`, `getToken()`, `refreshToken()`, `refreshUser<T>()`, `replaceUser(user)`, `restore()`, `registerModel<T>(factory)`, `guard([name])`, `stateNotifier`, `manager`, `fake({user})` |
+| `Http` | `network` | `get/post/put/patch/delete`, `upload`, RESTful `index/show/store/update/destroy`, `timeout(duration)` and `retry(times, {delay})` before a verb (retry is for `get`), `withoutSession` before a verb (a public sign-in sent while a session is open), `fake([stubs])`, `response([data, code])`, `failure(kind)`, `unfake()` |
 | `Config` | (manager) | `get<T>`, `getOrFail<T>`, `set`, `has`, `all`, `merge`, `prepend`, `push`, `forget`, `flush`, `repository` |
 | `Cache` | `cache` | `put(key, value, {ttl})`, `forever(key, value)`, `get`, `has`, `forget`, `flush`, `remember<T>(key, ttl, cb)`, `fake()` |
 | `Log` | `log` | `info/error/warning/debug/notice/critical/alert/emergency`, `log(level, msg)`, `channel(name)`, `fake()` |
@@ -115,7 +115,7 @@ The assumptions a Laravel developer gets wrong most: the container autowires (it
 | `Lang` | (translator) | `get(key, [replace])`, `has`, `current`, `isLoaded`, `supportedLocales`, `setLocale(locale, {reload, remember})`, `forgetLocale`, `detectLocale`, `detectAndSetLocale`, `setSupportedLocales`, `addSource(package, loader)`, `addListener/removeListener`, `delegate` |
 | `Vault` | `vault` | `put(key, value)`, `get`, `delete`, `flush`, `fake([initial])` |
 | `Storage` | (manager) | `disk([name])`, `put`, `get`, `getFile`, `exists`, `delete`, `url`, `download` (on IO it needs `magic_picker`, else `UnsupportedError`; web needs nothing), `setManager`, `flush` |
-| `Launch` | `launch` | `url(u, {mode})`, `email`, `phone`, `sms`, `canLaunch` |
+| `Launch` | `launch` | `url(u, {mode})`, `email`, `phone`, `sms`, `canLaunch`, `settings([target])`, `canOpenSettings` |
 
 Global helpers are idiomatic: `env<T>(key, [default])`, `trans(key, [replace])`, `transChoice(key, count, [replace])`, `old(field, [fallback])`, `error(field)`, `carbonNow()`, `carbonToday()`, `carbonParse(s)`. Per-facade signatures: `${CLAUDE_SKILL_DIR}/references/facades-api.md`.
 
@@ -209,6 +209,7 @@ class LoginView extends MagicStatefulView<AuthController> {
 class _LoginViewState extends MagicStatefulViewState<AuthController, LoginView> {
   late final form = MagicFormData({'email': '', 'password': ''}, controller: controller);
   @override void onClose() => form.dispose();   // always dispose
+  // A view that holds a microphone, camera or socket also releases it in onCovered(): a page over it leaves it mounted.
   void _submit() => form.process(() => controller.login(form.data));
   @override Widget build(BuildContext context) => MagicForm(
     formData: form,
@@ -276,7 +277,7 @@ await user.save();
 
 Override `attributes()` (`{'url': 'Server address'}`) to name a field for `:attribute` in this request's messages ahead of the global `attributes.<key>`.
 
-Rules: `Required`, `Email`, `Min(n)`, `Max(n)`, `Confirmed`, `Same(other)`, `Accepted`, `In<T>(values)` (primitives), `InList<T extends Enum>(values, {caseInsensitive, wire})` (enums), `Unique(endpoint, {field, debounce})`. Async rules implement `AsyncRule.passesAsync` and run through `Validator.make(data, rules).validateAsync()`. `Unique` debounces (400 ms by default), passes on a network error and discards stale calls; swap the backend with `.via(resolver)`. More rules (`Numeric`, `Between`, `Regex`, `Date`, `Nullable`, `RequiredIf`, `ArrayRule` and others) are in `doc/digging-deeper/validation.md`.
+Rules: `Required`, `Email`, `Min(n)`, `Max(n)`, `Password.min(n)` (`letters`, `mixedCase`, `numbers`, `symbols`; `conditionsFor` for a checklist), `Confirmed`, `Same(other)`, `Accepted`, `In<T>(values)` (primitives), `InList<T extends Enum>(values, {caseInsensitive, wire})` (enums), `Unique(endpoint, {field, debounce})`. Async rules implement `AsyncRule.passesAsync` and run through `Validator.make(data, rules).validateAsync()`. `Unique` debounces (400 ms by default), passes on a network error and discards stale calls; swap the backend with `.via(resolver)`. More rules (`Numeric`, `Between`, `Regex(pattern, {unicode})`, `Date`, `Nullable`, `RequiredIf`, `ArrayRule` and others) are in `doc/digging-deeper/validation.md`.
 
 A controller with `ValidatesRequests` calls `validateRequest` or `validateRequestAsync`, not `FormRequest.validate()` directly: the latter never touches `validationErrors`, so the controller's error bag, its repaint and the stale-error clear on resubmit are skipped. Both run the same authorize and prepare sequence and return the full prepared map, not the rule-filtered one; use `validateRequestAsync` when `rules()` contains an `AsyncRule`.
 
@@ -317,7 +318,7 @@ SessionScope.identity = () => Auth.check() ? '${Auth.id()}:$teamId' : null;
 SessionScope.attach();
 ```
 
-`Repository` registers itself with `SessionScope` in its own constructor (never `Magic.put` or `findOrPut` it). Its write paths (`upsertFromList`, `upsertFromShow`, `patch`, `evict`) notify only when the cache actually changed, so a controller that must repaint after a read to clear its own loading flag calls its own `refreshUI()`. A controller implementing `SessionScoped` needs no registration: `SessionScope.sync()` finds it through `Magic.controllers.whereType<SessionScoped>()`. `OwnsTimers.own(cancellable)` accepts a `PollHandle`, `Countdown`, `Debouncer`, `Timer` or `StreamSubscription` and cancels each from `onClose`. `MagicFormObject` (one per `State`, disposed from `onClose`, never registered in the container) composes `MagicFormData`, `ValidatesRequests` and `RunsActions`; see `doc/basics/forms.md#magicformobject`.
+`Repository` registers itself with `SessionScope` in its own constructor (never `Magic.put` or `findOrPut` it). Its write paths (`upsertFromList`, `upsertFromShow`, `patch`, `evict`) notify only when the cache actually changed, so a controller that must repaint after a read to clear its own loading flag calls its own `refreshUI()`. A controller implementing `SessionScoped` needs no registration: `SessionScope.sync()` finds it through `Magic.controllers.whereType<SessionScoped>()`. `OwnsTimers.own(cancellable)` accepts a `PollHandle`, `Countdown`, `Debouncer`, `Timer` or `StreamSubscription` and cancels each from `onClose`. A `Countdown` follows the clock as well as its ticks, so time spent suspended counts, and `Carbon.setTestNow` drives that half in a test. `MagicFormObject` (one per `State`, disposed from `onClose`, never registered in the container) composes `MagicFormData`, `ValidatesRequests` and `RunsActions`; see `doc/basics/forms.md#magicformobject`.
 
 ### Support helpers
 
@@ -372,7 +373,7 @@ void main() {
 
 `MagicTest.init()` builds no router, so the success branch of `store()` (`MagicRoute.to`) throws `Router not initialized` in a plain `test`: cover it in a widget test that pumps the app's router, or keep navigation out of the controller method under test.
 
-These facades fake without a mock library: `Http.fake` (`FakeNetworkDriver`: `assertSent/assertNotSent/assertSentCount/assertNothingSent`), `Auth.fake` (`assertLoggedIn/assertLoggedOut/assertLoginAttempted/assertLoginCount/assertUserRefreshCount`), `Cache.fake` (`assertHas/assertMissing/assertPut`), `Vault.fake` (`assertWritten/assertDeleted/assertContains/assertMissing`) and `Log.fake` (`assertLogged/assertLoggedError/assertNothingLogged/assertLoggedCount`). A plugin's fakes ship with the plugin (`Echo.fake` in `package:magic_socket/testing.dart`): see its skill. A `useLocal` model test binds a `LocalModelStore` (an in-memory one by contract inheritance, or `magic_local_storage`'s). Every `setUp` must reset the container (`MagicTest.init()` does); skipping it leaks state and gives false passes. A widget test that needs a few real providers uses `MagicTest.bootProviders(providers)` (register all, then boot all, as `Magic.init` does) with `MagicTest.disposeBooted()` in `tearDown`. Patterns: `${CLAUDE_SKILL_DIR}/references/testing-patterns.md`.
+These facades fake without a mock library: `Http.fake` (`FakeNetworkDriver`: `assertSent/assertNotSent/assertSentCount/assertNothingSent`), `Auth.fake` (`assertLoggedIn/assertLoggedOut/assertLoginAttempted/assertLoginCount/assertUserRefreshCount`), `Cache.fake` (`assertHas/assertMissing/assertPut`), `Vault.fake` (`assertWritten/assertDeleted/assertContains/assertMissing`), `Launch.fake` (`assertOpenedSettings`) and `Log.fake` (`assertLogged/assertLoggedError/assertNothingLogged/assertLoggedCount`). A plugin's fakes ship with the plugin (`Echo.fake` in `package:magic_socket/testing.dart`): see its skill. A `useLocal` model test binds a `LocalModelStore` (an in-memory one by contract inheritance, or `magic_local_storage`'s). Every `setUp` must reset the container (`MagicTest.init()` does); skipping it leaks state and gives false passes. A widget test that needs a few real providers uses `MagicTest.bootProviders(providers)` (register all, then boot all, as `Magic.init` does) with `MagicTest.disposeBooted()` in `tearDown`. Patterns: `${CLAUDE_SKILL_DIR}/references/testing-patterns.md`.
 
 To drive the whole app without a device or a browser, run it with `flutter run -d flutter-tester`. A login survives a hot restart there, because the vault keeps its items in a temporary plain-text file (`MagicPlatform.isFlutterTester`, `${CLAUDE_SKILL_DIR}/references/secondary-systems.md`), so sign in with a test account only.
 

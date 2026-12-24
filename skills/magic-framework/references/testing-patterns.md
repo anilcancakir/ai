@@ -519,6 +519,8 @@ Hooks registered by `MagicTest.init()`:
 - `setUp` → `MagicApp.reset()` + `Magic.flush()` + `Gate.flush()`
 - `tearDown` → disposes every registered `MagicController` once (newest first; one whose `dispose()` already ran is skipped, so a test may dispose it too), then `Magic.flush()` + `Gate.flush()` + `DateManager.reset()` + `Translator.reset()`. A registered plain `ChangeNotifier`, or a class that implements `MagicController` instead of extending it, is left to the test, except under `MagicTest.disposeBooted()`, which disposes those too (so a test calling it does not dispose them itself). In `testWidgets`, Flutter fails on a pending `Timer` before any group `tearDown`, so a controller that starts a timer there is disposed from the body with `addTearDown(controller.dispose)`
 
+`Magic.flush()` (so both hooks) disposes and drops the auth guards, fake or real, and detaches `SessionScope`; `Auth.fake()` and `Auth.unfake()` dispose the fake they replace. A router built before the flush still listens to the dropped guard, so reset it with `MagicRouter.reset()`.
+
 ### Integration Tests: `MagicTest.boot()`
 
 Use when providers must boot (full `Magic.init()` lifecycle):
@@ -622,6 +624,17 @@ fake.stub('users/*', Http.response({'id': 1}, 200));
 fake.stub('users/99', Http.response({'error': 'Not found'}, 404)); // Takes priority
 ```
 
+### Holding One Response Back
+
+`fake.stubUsing(pattern, handler)` answers a pattern through a `FakeRequestHandler`, so one request stays in flight while the other stubs keep answering. A held request enters `recorded` only once it is answered.
+
+```dart
+final held = Completer<MagicResponse>();
+final fake = Http.fake()
+  ..stub('orders', Http.response({'data': []}))
+  ..stubUsing('orders/*', (request) => held.future);
+```
+
 ### Assertion Methods
 
 ```dart
@@ -711,6 +724,9 @@ fake.assertLoginCount(2);          // Exactly 2 login() calls
 // Script Auth.refreshUser(); unscripted it confirms the held user, null = unreachable
 fake.refreshUserUsing(() => proUser);
 fake.assertUserRefreshCount(1);    // Exactly 1 refreshUser() call, applied or not
+
+// A late answer for another account is dropped, as on the real guard
+expect(await Auth.replaceUser(otherUser), isFalse);
 ```
 
 `login()`/`logout()` on the fake guard dispatch `AuthLogin`/`AuthLogout` through the real `Event` facade, same as `BaseGuard`, so an `Event.listen` listener under test observes a faked session exactly as it would a real one. `login()`, `logout()` and `Auth.guard().setUser(user)` each bump `Auth.stateNotifier` once.
@@ -780,9 +796,22 @@ fake.assertLoggedCount(2);                      // Exactly 2 entries total
 expect(fake.entries[0].level, 'error');
 ```
 
+### Launch.fake()
+
+```dart
+final fake = Launch.fake();                   // Opens nothing
+await Launch.settings();
+
+fake.assertOpenedSettings(LaunchSettings.app);
+expect(fake.openedSettings, [LaunchSettings.app]);
+
+Launch.fake(canOpenSettings: false);          // Stands for web or desktop
+Launch.unfake();
+```
+
 ### Reset Without Unfaking
 
-Use `fake.reset()` when reusing a fake across multiple tests in a group:
+Use `fake.reset()` when reusing a fake across multiple tests in a group (`FakeLaunchService` has none: call `Launch.fake()` again for each test):
 
 ```dart
 final logFake = Log.fake();

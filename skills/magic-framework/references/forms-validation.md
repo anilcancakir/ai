@@ -271,13 +271,23 @@ final field = CollapsesIndexedErrorKeys.collapse('items.0.name'); // 'name'
 | `Url` | `Url({List<String> schemes = const ['http', 'https']})` | A scheme from `schemes` plus a non-empty host. Rejects whitespace, a bare `example.com`, and `javascript:` / `file:`. Reaches no network. |
 | `Min` | `Min(num n)` | String length >= n, num value >= n, or list size >= n (a numeric string's value beside `Numeric`/`Integer`) |
 | `Max` | `Max(num n)` | String length <= n, num value <= n, or list size <= n (a numeric string's value beside `Numeric`/`Integer`) |
+| `Password` | `Password.min(int n)`, then `.letters()`, `.mixedCase()`, `.numbers()`, `.symbols()` | A string with at least n code points that meets every configured condition; a non-string fails |
 | `Confirmed` | `Confirmed()` | Value matches `{field}_confirmation` key in data |
 | `Same` | `Same(String other, {String Function()? valueGetter})` | Value matches `other` field; use `valueGetter` for live Flutter controller values |
 | `Accepted` | `Accepted()` | Value is `true`, `1`, `'1'`, `'yes'`, `'on'`, or `'true'` (case-insensitive) |
 | `In<T>` | `In<T>(List<T> values)` | Value appears in the primitive whitelist; type mismatch fails explicitly |
 | `InList<T extends Enum>` | `InList(List<T> values, {bool caseInsensitive, String Function(T)? wire})` | Value matches an enum by instance or by `.name` / `wire` mapping |
 
-**Sizing a numeric string:** `Min`, `Max`, `Between` and `Gt`/`Gte`/`Lt`/`Lte` extend `SizeRule` and follow Laravel's `getSize`: form input is a string, measured by LENGTH unless the same field carries `Numeric()` or `Integer()`, which makes it a VALUE. `[Numeric(), Between(1, 100)]` refuses `"500"`; `[Between(8, 64)]` accepts the password `"12345678"`. `Validator` and `FormValidator` pass that answer through `passesSized`; a bare `passes()` call always measures length.
+**Sizing a numeric string:** `Min`, `Max`, `Between` and `Gt`/`Gte`/`Lt`/`Lte` extend `SizeRule` and follow Laravel's `getSize`: form input is a string, measured by LENGTH (in code points, like `mb_strlen`) unless the same field carries `Numeric()` or `Integer()`, which makes it a VALUE. `[Numeric(), Between(1, 100)]` refuses `"500"`; `[Between(8, 64)]` accepts the password `"12345678"`. `Validator` and `FormValidator` pass that answer through `passesSized`; a bare `passes()` call always measures length.
+
+**Password:** mirrors Laravel's `Password` builder with its Unicode checks (`\p{L}`, `\p{Lu}` and `\p{Ll}`, `\p{N}`, `\p{Z}\p{S}\p{P}` so a space is a symbol). Each builder call returns a new rule; `null` and empty pass (add `Required`). `message()` names the first unmet condition only, in the order min, letters, mixedCase, numbers, symbols: `validation.min.string`, then `validation.password.letters`, `.mixed`, `.numbers`, `.symbols` (a `messages` override keys on `string`, `letters`, `mixed`, `numbers`, `symbols`). `conditionsFor(typed)` answers `Map<PasswordCondition, bool>` for the configured conditions, for a live checklist.
+
+```dart
+final Password password = Password.min(8).letters().mixedCase().numbers();
+
+'password': [Required(), password, Confirmed()],
+final Map<PasswordCondition, bool> met = password.conditionsFor(typed);
+```
 
 **Custom messages per call site:**
 
@@ -388,6 +398,7 @@ Messages are resolved via the `Translator`.
 - **Key pattern:** `validation.{rule_name}` (e.g., `validation.required`).
 - **Placeholders:** `:attribute` (humanized field name), `:min`, `:max`, `:other`, etc.
 - **Attribute humanization:** `first_name` becomes `"first name"`. Override via the `attributes` key in your validation JSON.
+- **Sized rules:** `Min`, `Max`, `Between`, `Gt`, `Gte`, `Lt` and `Lte` use `validation.{rule_name}.{string|numeric|list}`; a flat `validation.min` string is never read.
 
 Example `assets/lang/en/validation.json`:
 
@@ -397,7 +408,8 @@ Example `assets/lang/en/validation.json`:
   "email": "The :attribute must be a valid email address.",
   "min": {
     "string": "The :attribute must be at least :min characters.",
-    "numeric": "The :attribute must be at least :min."
+    "numeric": "The :attribute must be at least :min.",
+    "list": "The :attribute must have at least :min items."
   },
   "attributes": {
     "email": "email address"

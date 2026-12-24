@@ -38,8 +38,9 @@ Proxies calls to the default guard via the `AuthManager` singleton.
 | `Auth.restore()` | `Future<void>` | Restore session from secure storage on app boot. |
 | `Auth.hasToken()` | `Future<bool>` | Check if a stored token exists. |
 | `Auth.getToken()` | `Future<String?>` | Read the stored token. |
-| `Auth.refreshToken()` | `Future<bool>` | Manually refresh the token; returns success flag. |
-| `Auth.refreshUser<T extends Model>()` | `Future<T?>` | Read the user again from the backend after a server-side change; null when nothing was applied. Notifies once, dispatches `AuthRestored`. A 401 or 403 signs out. |
+| `Auth.refreshToken()` | `Future<bool>` | Manually refresh the token; returns success flag. False also when nobody answered: do not sign out on it. |
+| `Auth.refreshUser<T extends Model>()` | `Future<T?>` | Read the user again from the backend after a server-side change; null when nothing was applied. Notifies once, dispatches `AuthRestored`. A 401 or 403 signs out, except a 401 whose token refresh nobody answered, which keeps the user. |
+| `Auth.replaceUser(Authenticatable user)` | `Future<bool>` | Put the user a write answered in place of the signed-in one and cache it. False when nobody or another account is signed in, a sign-in is storing its token or a sign-out is running. Notifies once, no `AuthRestored`. |
 | `Auth.registerModel<T>(Authenticatable Function(Map<String, dynamic>) factory)` | `void` | Alias for `manager.setUserFactory()`. |
 | `Auth.guard([String? name])` | `Guard` | Access a named guard; defaults to default guard. |
 | `Auth.manager` | `AuthManager` | Underlying manager for advanced configuration. |
@@ -234,6 +235,7 @@ Resolves `Magic.make<NetworkDriver>('network')`.
 | `Http.delete(String url, {dynamic data, Map<String, dynamic>? query, Map<String, String>? headers})` | `Future<MagicResponse>` | DELETE, with an optional body and query params. |
 | `Http.timeout(Duration duration)` | `PendingRequest` | Limit for one request; call a verb on it. |
 | `Http.retry(int times, {Duration? delay})` | `PendingRequest` | Total attempts of a `get`; any other verb after it throws a `StateError`. |
+| `Http.withoutSession` | `PendingRequest` | Getter. A public sign-in sent while a session is open: no token attached, its 401 neither refreshes nor signs out. |
 | `Http.upload(String url, {required Map<String, dynamic> data, required Map<String, dynamic> files, Map<String, String>? headers})` | `Future<MagicResponse>` | Multipart file upload. |
 
 **Testing utilities:**
@@ -315,6 +317,10 @@ Resolves `Magic.make<LaunchService>('launch')`. Requires `LaunchServiceProvider`
 | `Launch.phone(String number)` | `Future<bool>` | Open device phone dialer. |
 | `Launch.sms(String number, {String? body})` | `Future<bool>` | Open SMS app pre-filled with number/body. |
 | `Launch.canLaunch(String url)` | `Future<bool>` | Check if the device can handle the URL scheme. |
+| `Launch.canOpenSettings` | `bool` | True on iOS and Android only: false on web, tvOS, `flutter-tester` and desktop. |
+| `Launch.settings([LaunchSettings target = LaunchSettings.app])` | `Future<bool>` | Open this app's settings page, or `LaunchSettings.connection` (Android wireless settings; iOS has no public way there and opens the app page). False without a plugin call where `canOpenSettings` is false. |
+| `Launch.fake({bool canOpenSettings = true})` | `FakeLaunchService` | **Testing.** Opens nothing; records settings targets (`assertOpenedSettings(target)`, `openedSettings`); other launches answer true, or false for input the real service refuses (an empty string). |
+| `Launch.unfake()` | `void` | **Testing.** Restore the registered binding. |
 
 ```dart
 import 'package:magic/magic.dart';
