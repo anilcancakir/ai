@@ -109,6 +109,7 @@ Base unit: `4 px` per step (`WindThemeData.baseSpacingUnit`). `p-4` = 16 px.
 | `p-N` / `px-N` / `py-N` / `pt-N` / `pr-N` / `pb-N` / `pl-N` | Padding (all four / horizontal / vertical / one side) |
 | `m-N` / `mx-N` / `my-N` / `mt-N` / `mr-N` / `mb-N` / `ml-N` | Margin |
 | `mx-auto` | Horizontal centring |
+| `mt-auto` | In a `flex-col`, takes the free height above the child (pushes it and the children after it to the bottom), not when the column itself scrolls (`overflow-y-auto`); no `mb-auto` / `my-auto` / `ml-auto` |
 
 `N` is any number (`p-0.5`, `p-13` is 52 px) or a container key (`p-md` is 448 px); fractions drop silently; never `p-full` (infinite padding).
 
@@ -376,11 +377,12 @@ Transition:
 |:---|:---|
 | `duration-{75|100|150|200|300|500|700|1000}` | Theme preset (ms) |
 | `duration-[500ms]` | Arbitrary |
+| `duration-*` on a `WImage` | Fades the loaded image in, over its `placeholder` when it has one |
 | `ease-linear` / `ease-in` / `ease-out` / `ease-in-out` | Curve |
 
 **Note**: bare `transition` / `transition-all` / `transition-colors` / `transition-opacity` / `transition-transform` tokens are documented but not wired in the parser regex. Pair `duration-N` + `ease-*` to enable transitions on `opacity`, `color`, and `decoration` changes. Wind widgets internally consume `transitionDuration` for `AnimatedOpacity` and similar.
 
-**Reduced motion** is automatic (Android's animator setting, iOS Reduce Motion): `duration-*` applies size, padding, colour and `scale-*` at once and keeps only the `opacity-*` and `grayscale` fades (Flutter cuts it to a twentieth under Android's setting); `animate-ping` and `animate-bounce` stand still, `animate-spin` and `animate-pulse` keep running.
+**Reduced motion** is automatic (Android's animator setting, iOS Reduce Motion): `duration-*` applies size, padding, colour and `scale-*` at once and keeps only the `opacity-*` and `grayscale` fades (Flutter cuts it to a twentieth under Android's setting); the fade-in of a `WImage` is not kept, the image shows at once; `animate-ping` and `animate-bounce` stand still, `animate-spin` and `animate-pulse` keep running.
 
 Animation (all infinite loops):
 
