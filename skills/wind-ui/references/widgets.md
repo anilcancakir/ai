@@ -143,7 +143,7 @@ Behaviour:
 
 #### `WText.rich` and `WSpan`
 
-One paragraph whose parts carry their own className. `WText.rich(List<WSpan> spans, {...})` takes the named parameters above; `const WSpan(String text, {String? className})` is a value, not a widget: no nesting, no tap.
+One paragraph whose parts carry their own className. `WText.rich(List<WSpan> spans, {...})` takes the named parameters above; `const WSpan(String text, {String? className, VoidCallback? onTap, String? semanticsLabel})` is a value, not a widget: no nesting.
 
 ```dart
 WText.rich(
@@ -159,8 +159,10 @@ WText.rich(
 - A span merges only what its className sets over the paragraph: colour, size, weight, style, family, decoration, tracking, leading, numeric variants, case transform (`normal-case` turns the paragraph's off) and a solid `bg-*`. Its `text-*` wins over the paragraph's `foregroundColor`.
 - Box classes on a span (padding, margin, size, flex, alignment, `truncate`, `line-clamp-N`) are ignored; put them on the `WText`, where they cover the whole paragraph.
 - `whitespace-nowrap` keeps a span on one line; write the space to its neighbours in the neighbouring spans. A span longer than the line still breaks, inside a word.
-- `hidden` (with any prefix) drops the span, from the semantics too. `hover:` needs an anchor around the text, as on any `WText`.
-- `data` is the text of all spans joined. `semanticsLabel` replaces the whole paragraph.
+- `hidden` (with any prefix) drops the span, from the semantics too. Without `onTap`, `hover:` needs an anchor around the text, as on any `WText`.
+- `data` is the text of all spans joined. `semanticsLabel` on the `WText` replaces the whole paragraph, links included; on a span it replaces that span's words.
+- `onTap` makes the span a link: click cursor, link semantics with its own tap action, `hover:` / `active:` from the pointer on its own words (off in a `selectable` text). Style it as a link yourself. `WText` owns the recognizer: never drop to `Text.rich` with a `TapGestureRecognizer`, and a closure written in `build` is fine. Give links with the same words different `semanticsLabel`s: a list that changes during a press finds a link again by its words and label. While the number of spans stays the same, a link whose words change in place keeps the press, so a countdown stays tappable.
+- A link in a text takes no keyboard focus (a Flutter limit; `focus:` does not follow it). Add a `WButton` or a tappable `WAnchor` for the same target where keyboard access matters. Inside a tappable `WAnchor` a screen reader can activate only the anchor.
 
 ### `WIcon`
 
@@ -547,6 +549,7 @@ Behaviour:
 - Opening the menu clears the search and puts the visible list back to `options`, so rows fetched through `onLoadMore` are gone. `onOpen` fires there: a paginating caller resets its cursor, or the next scroll asks for the page after the one the reader can see. Only reset if `options` resets too; a caller that mirrors fetched pages into `options` would re-fetch and duplicate.
 - Horizontal clamp: the menu is offset with `computeHorizontalClamp` (the helper `WPopover` uses), so a menu wider than the room to the right of the trigger (a narrow chip trigger, a fixed-width `menuClassName` such as `w-64`) is seated 8 px inside the window edge, on the downward and the open-upward path. A menu that fits is not moved. The 8 px inset holds only while the menu fits in the window with 8 px to spare: a menu between that and the window width sits flush with the right edge, and a menu wider than the window keeps its left edge 8 px in and overflows on the right, because the menu width is not capped.
 - Dark mode: every default colour carries a `dark:` peer (surface `bg-white dark:bg-gray-800`, trigger, chevron, chips, search border, empty text, menu border and shadow, check icons), so no `menuClassName` is needed to fix a white menu in dark mode. A `menuClassName` with no background class (only a radius or a shadow) keeps the default surface; any background it sets, including `bg-transparent`, wins.
+- Chosen option: words in `primary` shade 700 (dark: 300), check in 600 (dark: 400). "Create" row: words in 500 (dark: 400), icon in 400. In dark mode only, an enabled chosen option and the "create" row take the colour of a theme `text-primary` alias, for a ramp whose dark primary is near white; an alias with no colour leaves the shades.
 - Custom trigger: the select publishes its hover, focus and disabled state above `triggerBuilder` / `multiTriggerBuilder` output, so a `WDiv('focus:ring-2 ...')` returned there lights while the select is focused and is not a second Tab stop; the select stays one stop and Enter opens it.
 - Keyboard, menu closed: a focused trigger opens on Enter, NumpadEnter, Space, ArrowDown or the remote activation keys (D-pad centre `select`, `gameButtonA`); other keys are not consumed.
 - Keyboard, menu open: ArrowUp / ArrowDown move the highlight to the next enabled option (disabled ones are skipped, no wrap); Home / End jump to the first / last enabled option; Enter, NumpadEnter, Space, `select` or `gameButtonA` select the highlighted option (single mode calls `onChange`, closes and refocuses the trigger; multi mode toggles and stays open); Escape closes and refocuses the trigger. The highlight is the hover state, so `itemBuilder`'s `isHovered` reflects it. A keyboard open highlights the selected option (else the first enabled one); a pointer open starts with none. The highlighted row scrolls into view.
