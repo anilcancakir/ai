@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **The registry accepts the `magic-speech` skill from `magic_speech`.** Its entry in `registry-sources.json` lets the plugin's first release dispatch a sync that mirrors the skill.
 - **The registry accepts the `magic-analytics` skill from `magic_analytics`.** Its entry in `registry-sources.json` lets the plugin's first release dispatch a sync that mirrors the skill.
 - **`flutter-review` checks for `wind_kit`, not `fluttersdk_wind`.** The stack check in the skill and the barrel rule in `references/dart-style-core.md` still named the retired package, so a project using only `wind_kit` was told it was off the stack; the skill's activation description and the reviewer agent's description name `wind_kit` too. (`skills/flutter-review/SKILL.md`, `agents/flutter-reviewer.md`, `references/dart-style-core.md`)
 - **The README and `docs/SKILLS.md` describe the sixteen skills the registry mirrors.** Both listed five skills, with facts from before the renames and the core split (`fluttersdk_wind`, 18 facades, `dart run magic:artisan`). Each skill now has a table row and a section taken from its own `SKILL.md`, so core's 13 facades, the `dart run magic:dowel` CLI and the plugin layers match what an agent loads.

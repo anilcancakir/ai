@@ -107,6 +107,12 @@
         "skill": "magic-socket",
         "replaces": []
     },
+    "magic_speech": {
+        "repo": "anilcancakir/magic_speech",
+        "branch": "master",
+        "skill": "magic-speech",
+        "replaces": []
+    },
     "magic_starter": {
         "repo": "anilcancakir/magic_starter",
         "branch": "master",
