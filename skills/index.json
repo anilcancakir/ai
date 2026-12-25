@@ -179,6 +179,13 @@
             "files": [
                 "SKILL.md"
             ]
+        },
+        {
+            "name": "magic-location",
+            "description": "Read one position, approximate or precise, on Android, iOS and the web through the Whereabouts facade, with the location permission handled and its status readable, and fake it in tests.",
+            "files": [
+                "SKILL.md"
+            ]
         }
     ]
 }
