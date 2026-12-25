@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **The registry accepts the `magic-location` skill from `magic_location`.** Its entry in `registry-sources.json` lets the plugin's next release dispatch a sync that mirrors the skill.
 - **The registry accepts the `magic-camera` skill from `magic_camera`.** Its entry in `registry-sources.json` lets the plugin's first release dispatch a sync that mirrors the skill.
 - **The registry accepts the `magic-speech` skill from `magic_speech`.** Its entry in `registry-sources.json` lets the plugin's first release dispatch a sync that mirrors the skill.
 - **The registry accepts the `magic-analytics` skill from `magic_analytics`.** Its entry in `registry-sources.json` lets the plugin's first release dispatch a sync that mirrors the skill.
