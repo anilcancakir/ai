@@ -24,7 +24,7 @@ Customising `WindThemeData`, brightness control, breakpoint scale, platform pref
 ```yaml
 # pubspec.yaml
 dependencies:
-  wind_kit: ^1.26.0
+  wind_kit: ^1.27.0
   material_ui: ^1.11.0
 ```
 
@@ -88,6 +88,7 @@ WindThemeData({
   Map<String, double>? scales,                     // scale-* key → painted factor (1.0 = own size)
   Map<String, int>? zIndices,                      // z-* key → integer
   Map<String, List<BoxShadow>>? shadows,           // shadow-* key → BoxShadow list
+  Map<String, double>? blurs,                      // backdrop-blur-* key → Gaussian sigma
   Map<String, Duration>? transitionDurations,      // duration-* key → Duration
   Map<String, Curve>? transitionCurves,            // ease-* key → Curve
   Map<String, WindAnimationType>? animations,      // animate-* key → enum value
