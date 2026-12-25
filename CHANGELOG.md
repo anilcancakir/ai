@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **The skill sync compares files by content.** It went by size and time, so a release that changed only the skill's version digit could be recorded without its file: `magic-camera` 1.0.1 was.
 - **The registry accepts the `magic-location` skill from `magic_location`.** Its entry in `registry-sources.json` lets the plugin's next release dispatch a sync that mirrors the skill.
 - **The registry accepts the `magic-camera` skill from `magic_camera`.** Its entry in `registry-sources.json` lets the plugin's first release dispatch a sync that mirrors the skill.
 - **The registry accepts the `magic-speech` skill from `magic_speech`.** Its entry in `registry-sources.json` lets the plugin's first release dispatch a sync that mirrors the skill.

@@ -177,7 +177,10 @@ jobs:
                       git reset --quiet --hard origin/master
 
                       mkdir -p "skills/${SKILL}"
-                      rsync -a --delete "tmp-upstream-${SKILL}/${SUBPATH}/" "skills/${SKILL}/"
+                      # By content: both checkouts can write a file in the same
+                      # second, and 1.0.0 to 1.0.1 keeps its size, so rsync's
+                      # default check of size and time would skip it.
+                      rsync -a --checksum --delete "tmp-upstream-${SKILL}/${SUBPATH}/" "skills/${SKILL}/"
                       for OLD in ${REPLACES}; do
                           rm -rf "skills/${OLD}"
                       done
