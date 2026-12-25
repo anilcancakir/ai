@@ -77,6 +77,12 @@
         "skill": "magic-local-storage",
         "replaces": []
     },
+    "magic_location": {
+        "repo": "anilcancakir/magic_location",
+        "branch": "master",
+        "skill": "magic-location",
+        "replaces": []
+    },
     "magic_notifications": {
         "repo": "anilcancakir/magic_notifications",
         "branch": "master",
