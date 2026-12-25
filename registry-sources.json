@@ -41,6 +41,12 @@
         "skill": "magic-analytics",
         "replaces": []
     },
+    "magic_camera": {
+        "repo": "anilcancakir/magic_camera",
+        "branch": "master",
+        "skill": "magic-camera",
+        "replaces": []
+    },
     "magic_deeplink": {
         "repo": "anilcancakir/magic_deeplink",
         "branch": "master",
