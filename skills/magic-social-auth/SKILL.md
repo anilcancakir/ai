@@ -1,7 +1,7 @@
 ---
 name: magic-social-auth
 description: "Add social sign-in to a Magic app: Google, Apple, GitHub and Microsoft through native sheets or a PKCE browser flow."
-version: 2.0.1
+version: 2.1.0
 when_to_use: "Use when code imports package:magic_social_auth or touches SocialAuth, SocialAuthButtons, the social_auth config or social:install."
 ---
 
@@ -39,6 +39,8 @@ Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.17.0 and a backend with the `so
 8. Apple's name arrives on the first authorisation only, in `AppleSignInResult.givenName` and `familyName`. Pass it to a profile update at once or it is lost.
 9. A second browser flow on mobile while one is open throws `SocialAuthCancelledException(superseded: true)`. Disable the other buttons while one runs (`SocialAuthButtons.loadingProvider`).
 10. A sign-in is sent through `Http.withoutSession`: no bearer goes with it, and a refused attempt leaves an open session, such as a guest's, signed in. A custom network driver that does not implement `LeavesSessionOut` sends it with the open session's token.
+11. To send the app's own sign-up fields, call `signInWithExtra(extra)` on a driver that `is SocialSignInExtra` (the three built-in ones). Native sheets send them on the ID token post, which creates the account. The browser flow sends them on the code exchange, and the backend has already created a new account in the provider callback by then, so do not expect them to shape it there. Never add them to the redirect URL. The package's own keys (`id_token`, `nonce`, `authorization_code`, `intent`, `code`, `code_verifier`, `password`, `confirmation_token`) are dropped; `connect` and `confirm` take none.
+12. With `magic_starter` 2.10.0 or newer the published bridge implements `MagicStarterSocialSignInExtra`, so `doSocialSignIn(extra:)` passes the fields on. The starter's stock login and register views send none: a view of the app's own passes `onSelected: (provider) => controller.doSocialSignIn(provider, extra: {...})` to `MagicStarterSocialButtons`. A bridge published earlier does not: `social:doctor` prints a hint.
 
 ## Connect and confirm rules
 
