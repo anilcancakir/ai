@@ -1,7 +1,7 @@
 ---
 name: magic-analytics
 description: "Send GA4 analytics from a Magic app: GTM on web, Firebase on mobile, one Analytics facade, ad signals always denied."
-version: 1.0.2
+version: 1.1.0
 when_to_use: "Use when code imports package:magic_analytics or touches Analytics, AnalyticsServiceProvider or analyticsConfig in a Magic app."
 ---
 
@@ -18,7 +18,7 @@ flutter pub add magic_analytics
 dart run magic:dowel plugin:install magic_analytics
 ```
 
-Requires Dart >=3.13, Flutter >=3.47 and `magic` ^1.0.0, with `firebase_core` and `firebase_analytics` pulled in. The installer publishes `lib/config/analytics.dart`, registers `AnalyticsServiceProvider` in `lib/config/app.dart` and adds `analyticsConfig` to the config factories. It writes no native file and cannot set up a web server. Import only the barrel: `package:magic_analytics/magic_analytics.dart`. `package:magic_analytics/cli.dart` (`MagicAnalyticsDowelProvider`, no commands) is for dowel's `plugin:install`, never for app code.
+Requires Dart >=3.13, Flutter >=3.47 and `magic` >=1.0.0 <3.0.0, with `firebase_core` and `firebase_analytics` pulled in. The installer publishes `lib/config/analytics.dart`, registers `AnalyticsServiceProvider` in `lib/config/app.dart` and adds `analyticsConfig` to the config factories. It writes no native file and cannot set up a web server. Import only the barrel: `package:magic_analytics/magic_analytics.dart`. `package:magic_analytics/cli.dart` (`MagicAnalyticsDowelProvider`, no commands) is for dowel's `plugin:install`, never for app code.
 
 ## Config rules
 
