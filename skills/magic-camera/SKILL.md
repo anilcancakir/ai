@@ -1,7 +1,7 @@
 ---
 name: magic-camera
 description: "Take photos and video, read bar codes, spot food and run your own classifier or detection model with one camera session or a ready full screen page on Android, iOS, macOS and the web, and fake it in tests."
-version: 1.1.0
+version: 1.2.0
 when_to_use: "Use when code imports package:magic_camera, touches Camera, CameraSession, CameraPage or FakeCamera, or an app needs a camera screen, a code scanner or a food hint."
 ---
 
@@ -30,16 +30,16 @@ Requires Dart >=3.13, Flutter >=3.47, Android API 24, iOS 15.0, macOS 12.0. Impo
 2. Read `state.value.phase` after `start`: it throws nothing for a refusal or a missing camera, the phase says `CameraDenied` or `CameraUnavailable`. Do not poll after a refusal: a session that follows the lifecycle opens by itself when the person returns from the settings with the camera allowed, and the default page offers `CameraTexts.retry`.
 3. Ask `state.value.abilities` before a control. A control without the ability throws `CameraException(unsupported)`, one without a live picture a `StateError`.
 4. Keep detectors in fields. A session tells them apart by identity, so a new object in `build` has no status.
-5. Show `state.value.of(detector).issue`. An empty result under an issue is not "nothing there".
+5. Show `state.value.of(detector).issue`. An empty result under an issue is not "nothing there". The screen stays on while the camera is live, so add no wake lock of your own; `CameraSession(keepScreenOn: false)` leaves it to the device.
 6. Do not lock a shutter on a detector; small or badly lit food is often missed, and the call never waits for one.
 7. Sound is off by default and can be turned on for video (`audio: true` on the session or `startRecording(audio: true)`). Then add `RECORD_AUDIO`, the microphone string and the macOS audio entitlement yourself, and call `Camera.permission(kind: CameraPermissionKind.microphone, ask: true)` first: on Android `startRecording` does not ask. Without sound, add none of these.
 8. A photo or video is a `MagicFile` in the cache directory; copy what you keep. On the web it has no `path`, read its bytes.
 9. A `CameraPage` with your own `session` neither starts nor disposes it.
 10. A scanner that pushes its own `Route<String>` removes the shutter (`shutterBuilder: CameraPage.removed`), or gives `onCapture`: the page would pop the route with a `MagicFile`.
-11. `ObjectDetector` (boxes) and `SignalDetector` (sharpness, motion) run on Android and Apple only. Their frames do not notify `state`: listen to `ObjectsSeen` and `SignalsRead`. An `ObjectDetector` needs non-empty `labels`; Apple takes `.mlmodel` or `.mlpackage.tar` (`COPYFILE_DISABLE=1 tar --format ustar` of the folder), Android `.tflite` with `float32` output `1, N, 6+`. A warm device runs it less often unless `slowWhenHot: false`.
+11. `ObjectDetector` (boxes), `SignalDetector` (sharpness, motion) and `FlowDetector` (points, for `CameraTracks`) run on Android and Apple only. Their frames do not notify `state`: listen to `ObjectsSeen` and `SignalsRead`; the points tell no event. An `ObjectDetector` needs non-empty `labels`; Apple takes `.mlmodel` or `.mlpackage.tar` (`COPYFILE_DISABLE=1 tar --format ustar` of the folder), Android `.tflite` with `float32` output `1, N, 6+`. A warm device runs it less often unless `slowWhenHot: false`.
 12. A `ModelDetector` is a classifier: `.mlmodel` on Apple, `.tflite` on Android and web. Give `ModelDetector.labels` when the file carries no class names, or every label has an empty name and only its `index`.
 13. In tests use `testWidgets` with `pump`, and `tearDown(Camera.unfake)`.
-14. Ids over time need `ObjectDetector(follow: true)`; put widgets on them with `CameraTracks` inside the `CameraView` builder, and add a `SignalDetector` so they move between detections. Keep the detector object in a field: a new one starts new ids. Handle `TracksJoined` by moving your data from `gone` to `kept`, and `await session.joinTracks()` when filming ends. `session.follow(SurfaceMark(points))` follows a flat, textured surface and needs such a detector running.
+14. Ids over time need `ObjectDetector(follow: true)`; put widgets on them with `CameraTracks` inside the `CameraView` builder, and add a `FlowDetector` so each stays on its thing while the camera moves (a `SignalDetector` alone moves them all together). Judge that in a profile or release build only. Keep the detector object in a field: a new one starts new ids. Handle `TracksJoined` by moving your data from `gone` to `kept`, and `await session.joinTracks()` when filming ends. `session.follow(SurfaceMark(points))` follows a flat, textured surface and needs such a detector running. `ObjectDetector(rules: ObjectRules(...))` keeps wrong finds from getting an id: class numbers that are never a thing (or only when wide, small or large), boxes over `largest`, parts and doubles; it needs `follow`, and `objects` still hold everything.
 15. Of a track, ask `session.cutOut(track)`, `session.readText(track)` (lines, empty when unreadable) or `session.regions(ids)` (numbered pictures, `marks` maps numbers to ids); call `session.release(track)` once you are done with one. Set `CameraSession(analysis:)` for larger source frames and `prepareText: true` if you will read text; Android text needs `magic_camera.text=true`, Latin only.
 
 ## Recipes
@@ -136,6 +136,14 @@ class _FoodCameraState extends State<FoodCamera> {
 }
 ```
 
+Load a detection model on the page before the camera, so that the first look needs no seconds:
+
+```dart
+import 'package:magic_camera/magic_camera.dart';
+
+Future<void> getReady(ObjectDetector things) => Camera.prepare(<CameraDetector>[things]);
+```
+
 Read a stored photo:
 
 ```dart
@@ -174,4 +182,4 @@ void main() {
 }
 ```
 
-`Camera.fake(supported: false)` is a platform without a camera, `permission: CameraPermission.denied` a refusal, and `camera.permission = CameraPermission.granted` changes the answer during a test. Play `seeFood`, `seeObjects`, `seeSignals`, `setHeat`, `seeNothing`, `sendFrame`, `interrupt`, `setStored`; a label is present after two frames with `appearAfter` between them. Assert with `assertOpen`, `assertClosed`, `assertCaptured` and `assertNothingCaptured`.
+`Camera.fake(supported: false)` is a platform without a camera, `permission: CameraPermission.denied` a refusal, and `camera.permission = CameraPermission.granted` changes the answer during a test. Play `seeFood`, `seeObjects`, `seeSignals`, `seePoints`, `setHeat`, `seeNothing`, `sendFrame`, `interrupt`, `setStored`; a label is present after two frames with `appearAfter` between them. Assert with `assertOpen`, `assertClosed`, `assertCaptured` and `assertNothingCaptured`.
