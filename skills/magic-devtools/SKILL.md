@@ -1,7 +1,7 @@
 ---
 name: magic-devtools
 description: "Wire tapir and crumbs into a Magic app with magic_devtools, and keep the wiring out of release builds."
-version: 1.1.1
+version: 1.2.0
 when_to_use: "Use when code imports package:magic_devtools or touches MagicDevtools, the tapir or crumbs integrations, MagicPerfIntegration or the /preview catalog."
 ---
 
@@ -17,7 +17,7 @@ This skill covers wiring and testing `magic_devtools` only. Driving the app (`ta
 flutter pub add magic_devtools tapir crumbs
 ```
 
-Requires Dart >=3.13, Flutter >=3.47 and `magic` ^1.0.0. All three packages go under `dependencies`, because `lib/main.dart` imports them and a `dev_dependencies` entry trips the `depend_on_referenced_packages` lint. There is no service provider, config file or `plugin:install` step. `dart run magic:dowel magic:install --with-devtools` writes the wiring as per-tool blocks while it installs Magic; by hand it is the two calls below.
+Requires Dart >=3.13, Flutter >=3.47 and `magic` >=1.0.0 <3.0.0. All three packages go under `dependencies`, because `lib/main.dart` imports them and a `dev_dependencies` entry trips the `depend_on_referenced_packages` lint. There is no service provider, config file or `plugin:install` step. `dart run magic:dowel magic:install --with-devtools` writes the wiring as per-tool blocks while it installs Magic; by hand it is the two calls below.
 
 | Barrel | Exports |
 |---|---|
