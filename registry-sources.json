@@ -83,6 +83,12 @@
         "skill": "magic-location",
         "replaces": []
     },
+    "magic_maps": {
+        "repo": "anilcancakir/magic_maps",
+        "branch": "master",
+        "skill": "magic-maps",
+        "replaces": []
+    },
     "magic_notifications": {
         "repo": "anilcancakir/magic_notifications",
         "branch": "master",
