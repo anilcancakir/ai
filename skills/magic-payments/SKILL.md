@@ -1,7 +1,7 @@
 ---
 name: magic-payments
 description: "Read the entitlement and run web or store purchases in a Magic app with the Payments facade and its two rails."
-version: 2.3.0
+version: 2.3.1
 when_to_use: "Use when code imports package:magic_payments or touches Payments, WebBillingService, StoreBillingService, StoreIdentitySync or BillingException."
 ---
 
@@ -19,7 +19,7 @@ dart run magic:dowel plugin:install magic_payments
 dart run magic:dowel payments:doctor
 ```
 
-Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `/billing`. The installer publishes `lib/config/payments.dart`, registers `PaymentsServiceProvider` in `lib/config/app.dart` and adds `paymentsConfig` to `configFactories` in `lib/main.dart`. On iOS, Android and the Mac App Store fill in `payments.revenuecat.public_sdk_key`, one arm per platform. Import only the barrel: `package:magic_payments/magic_payments.dart`.
+Requires Dart >=3.13, Flutter >=3.47, `magic` >=1.3.0 <3.0.0 and a backend that serves `/billing`. The installer publishes `lib/config/payments.dart`, registers `PaymentsServiceProvider` in `lib/config/app.dart` and adds `paymentsConfig` to `configFactories` in `lib/main.dart`. On iOS, Android and the Mac App Store fill in `payments.revenuecat.public_sdk_key`, one arm per platform. Import only the barrel: `package:magic_payments/magic_payments.dart`.
 
 ## Facade and manager rules
 
