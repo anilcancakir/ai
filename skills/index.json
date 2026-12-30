@@ -186,6 +186,13 @@
             "files": [
                 "SKILL.md"
             ]
+        },
+        {
+            "name": "magic-google-maps",
+            "description": "Show places on a Google map with Flutter widgets as marks through MagicMap, move and style it, keep the native key out of git, and test the page on the pretended map.",
+            "files": [
+                "SKILL.md"
+            ]
         }
     ]
 }
