@@ -51,7 +51,7 @@
         },
         {
             "name": "magic-device",
-            "description": "Gate background work on mains power and viewer idle, and drive macOS window fullscreen, with the magic_device package.",
+            "description": "Gate background work on mains power and viewer idle, name the device, drive macOS window fullscreen, keep a sensitive screen out of the app switcher, and read or ask for the notification permission, with the magic_device package.",
             "files": [
                 "SKILL.md"
             ]
